@@ -16,6 +16,7 @@ The home page lists every transcript newest first, filters by category chip, by 
 - `home-card-preview` shows each card's category, read time and relative age, and at desktop width a one-line TL;DR fetched through `GET /api/transcript/<id>/content`.
 - `home-search` filters titles, channels, categories and tags as the user types.
 - `home-categories` filters by a category chip and restores All.
+- `home-category-expand` expands the category bar at desktop width with `More` and collapses it with `Less`, remembering the choice in `localStorage`.
 - `home-channel` filters by a channel through `/?channel=<name>`.
 - `home-thumbnails` loads each video card image through `GET /api/thumb/<videoId>`, which caches the image in R2.
 - `home-open-original` opens an article card's stored source through `/api/transcripts/<id>/source`.
@@ -26,7 +27,7 @@ The home page lists every transcript newest first, filters by category chip, by 
 - Open `/` (the route also answers on `/index.html`).
 - Type in the search box; after the library loads its placeholder reads `Search <total> transcripts`.
 - Read a card's TL;DR preview, category and read time without opening it.
-- Choose a chip under the category bar, or choose the channel name on any card.
+- Choose a chip under the category bar, choose `More` to show every chip and `Less` to collapse the bar, or choose the channel name on any card.
 - Open a card's `⋮` actions and choose `Delete`.
 
 ## Driving it with cs-verify
@@ -42,6 +43,7 @@ Preconditions:
 - **Card previews.** The scratch card's `.card-readtime` matches the row's word count; at desktop width its `.card-summary` shows the TL;DR lead line after the content fetch.
 - **Search narrows.** The journey fills `#searchInput` with the scratch title. Only one card remains.
 - **Category filters.** The journey reads the first card's category and clicks the matching chip in the category bar. `#stats` reads `N of M videos` and every rendered card carries that category.
+- **Category expand.** At desktop width the journey clicks `#categoryExpand`, requires `#categoryFilters` to carry `expanded`, and requires `localStorage["cs-categories-expanded"]` to read `1`.
 - **Channel filters.** The journey opens `/?channel=<name>` from a card's channel link and checks the same `N of M` line.
 - **Delete writes.** The journey opens the card's `⋮`, accepts the confirm dialog and chooses `Delete`. The card leaves the grid, the page sends `DELETE /api/transcripts/<id>`, and `GET /api/transcripts/<id>` returns 404.
 - **Thumbnails and sources.** Video cards request `GET /api/thumb/<videoId>`; article cards put `/api/transcripts/<id>/source` behind `Open original`, proven by `cs-verify journey article-source`.
@@ -52,5 +54,6 @@ Preconditions:
 - The page loads every transcript in the background so search sees the whole library. With the real seed that is 4000 rows and the page stays busy for a few seconds after the first cards render.
 - Thumbnails 404 locally because seed rows have no stored thumbnail; that console error is expected and is not an assertion.
 - The card summary preview is hidden below 641px, so the journey checks it at 1280 by 800.
+- The category expand control is hidden at phone width, where the bar scrolls sideways instead; the journey checks it at 1280 by 800.
 - Search is client-side. It only matches rows already loaded, so assert after `#stats` carries a number.
 - Deleting a seeded row changes later counts. The journey creates and deletes its own scratch transcript, so reruns keep the seed intact.

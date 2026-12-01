@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, copyFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, copyFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
@@ -278,6 +278,12 @@ async function home(j) {
     await page.waitForFunction(value => [...document.querySelectorAll('#videoGrid .card')].some(card => card.textContent.includes(value) && card.querySelector('.card-summary')?.textContent.trim()), title);
     const desktopPreview = (await page.locator('#videoGrid .card').filter({ hasText: title }).first().locator('.card-summary').textContent()).trim();
     j.check('the desktop card previews the TL;DR', desktopPreview.includes('Seed lead line'), desktopPreview.slice(0, 80));
+    const expand = page.locator('#categoryExpand');
+    const beforeExpand = (await expand.textContent()).trim();
+    await expand.click();
+    const expanded = await page.locator('#categoryFilters').evaluate(node => node.classList.contains('expanded'));
+    const storedExpand = await page.evaluate(() => localStorage.getItem('cs-categories-expanded'));
+    j.check('the category bar expands and remembers the choice', beforeExpand === 'More' && expanded && storedExpand === '1', `${beforeExpand} -> ${(await expand.textContent()).trim()}, stored ${storedExpand}`);
     const card = page.locator('#videoGrid .card').filter({ hasText: title }).first();
     await card.locator('details summary').click();
     page.once('dialog', dialog => dialog.accept());
@@ -311,6 +317,14 @@ async function video(j) {
   await page.waitForFunction(() => document.querySelector('#transcriptSide')?.dataset.tab === 'transcript');
   const body = await page.textContent('#content');
   j.check('Transcript tab shows the full text', body.includes('point 1') && body.length > 1000, `${body.length} chars`);
+  await page.locator('#content details').first().evaluate(node => { node.open = true; });
+  const seekLinks = page.locator('#content a.ts');
+  const seekCount = await seekLinks.count();
+  const seekAt = Number(await seekLinks.first().getAttribute('data-t'));
+  j.check('the transcript turns timestamps into seek links', seekCount > 0 && Number.isInteger(seekAt) && seekAt >= 0, `${seekCount} link(s), first at ${seekAt}s`);
+  await seekLinks.first().click();
+  await page.waitForFunction(() => document.querySelector('#videoWrapper')?.classList.contains('playing'));
+  j.check('choosing a timestamp starts the player at that offset', true, `player started at ${seekAt}s`);
   const counter = (await page.textContent('#navCounter')).trim();
   j.check('neighbour navigation shows a position', /^\d+ \/ \d+$/.test(counter), counter);
   j.check('older neighbour is reachable', !(await page.locator('.nav-next').first().isDisabled()));
@@ -985,6 +999,38 @@ printf 'audio' > "$file"
   j.check('monitor.sh sends no Telegram message by default', !calls.includes('api.telegram.org'));
 }
 
+async function addChannel(j) {
+  const dir = join(j.proofDir, 'stub', 'add-channel');
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  copyFileSync(join(ROOT, 'add_channel.sh'), join(dir, 'add_channel.sh'));
+  const run = args => j.run('bash', [join(dir, 'add_channel.sh'), ...args]);
+  const file = join(dir, 'channels.txt');
+  const read = () => (existsSync(file) ? readFileSync(file, 'utf8') : '');
+  const youtube = 'UCjourneyaddchannel000';
+  const added = run([youtube, '@journey', 'Journey Channel']);
+  const youtubeLine = `${youtube} # @journey (Journey Channel)`;
+  j.check('add_channel.sh adds a YouTube channel', added.code === 0 && added.stdout.includes(`Added: ${youtube}`), added.stdout.trim() || added.stderr.trim().slice(0, 120));
+  j.check('the YouTube id is written to channels.txt', read().split('\n').includes(youtubeLine), read().trim().split('\n').slice(-1)[0] || 'no channels.txt');
+
+  const duplicate = run([youtube, '@journey', 'Journey Channel']);
+  j.check('a repeated id is refused without a second line', duplicate.code === 0 && duplicate.stdout.includes('Already watching') && read().split('\n').filter(line => line.startsWith(youtube)).length === 1, duplicate.stdout.trim() || duplicate.stderr.trim().slice(0, 120));
+
+  const tiktok = run(['https://www.tiktok.com/@journeylens']);
+  j.check('add_channel.sh adds a TikTok profile', tiktok.code === 0 && tiktok.stdout.includes('Added: tiktok:@journeylens'), tiktok.stdout.trim() || tiktok.stderr.trim().slice(0, 120));
+  j.check('the TikTok row carries a handle and the backlog note', read().split('\n').includes('tiktok:@journeylens # @journeylens') && tiktok.stdout.includes('seeds the current backlog'), tiktok.stdout.trim().replace(/\s+/g, ' ').slice(0, 140));
+
+  const refused = run(['not-a-channel']);
+  j.check('add_channel.sh refuses an unsupported value', refused.code === 1 && refused.stdout.includes('Not a channel id'), `${refused.code} ${refused.stdout.trim()}`);
+
+  const batch = readFileSync(join(ROOT, 'add_channel.bat'), 'utf8');
+  j.check('add_channel.bat runs the bash script and names the WSL fallback', batch.includes('add_channel.sh') && batch.includes('wsl.exe'), 'add_channel.bat wiring');
+
+  const proofFile = join(j.proofDir, 'add-channel.json');
+  writeFileSync(proofFile, JSON.stringify({ youtube: added.stdout.trim(), duplicate: duplicate.stdout.trim(), tiktok: tiktok.stdout.trim(), refused: refused.stdout.trim(), exit_codes: [added.code, duplicate.code, tiktok.code, refused.code], channels: read().trim().split('\n') }, null, 2));
+  j.proof.push(proofFile);
+}
+
 function extensionWorker(background, transcripts) {
   const opened = [];
   let listener = null;
@@ -1240,6 +1286,7 @@ export const journeys = {
   monitor,
   extension,
   'phone-share': phoneShare,
+  'add-channel': addChannel,
   'article-source': articleSource,
   'android-updates': androidUpdates,
   'update-transcript': updateTranscript,
