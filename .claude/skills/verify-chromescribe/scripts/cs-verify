@@ -39,7 +39,7 @@ const HELP = {
       'cs-verify launch --seed small --port 8800',
       'cs-verify journey all --video',
       'cs-verify select --base origin/master',
-      'cs-verify shot / home 390 844',
+      'cs-verify shot / home --width 390 --height 844',
       'cs-verify cleanup --dry-run',
     ],
     notes: [
