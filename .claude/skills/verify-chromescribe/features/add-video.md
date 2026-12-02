@@ -13,7 +13,7 @@ The Add Video form on the home page posts a link, an optional title and an optio
 ## Sub-features
 
 - `add-open` opens the modal from the `+ Add` button, the empty state, and the phone menu.
-- `add-submit` posts the form fields as JSON and shows the `Added!` toast.
+- `add-submit` posts the form fields as JSON, including `srt_content`, and shows the `Added!` toast from the handler's 200 response.
 - `add-error` shows the API error inside the form when the request fails.
 - `add-markdown` writes a transcript when the request carries `markdown_content`.
 
@@ -38,6 +38,7 @@ Preconditions:
 ## Gotchas
 
 - Only `env.AI` is faked, by `scripts/fake-ai-entry.mjs`, which the launch config uses as `main`. No request to our own API is intercepted any more.
-- `srt_content` is accepted by the handler and then ignored, so the form's own submit returns the download instructions and creates no transcript. The journey creates its row through the multipart audio branch of the same endpoint.
+- Product gap: the Add form sends `srt_content` and `channel`, and `POST /api/transcribe` ignores both. A pasted transcript creates no row, the entered channel is dropped, and the page still shows `Added!` because the handler answers 200 with download instructions. The journey creates its row through the multipart audio branch of the same endpoint.
+- Product gap: those download instructions name `/api/upload`, which the Worker does not serve (404). The working audio upload is multipart `POST /api/transcribe`.
 - The audio upload carries no `url`, so the handler makes no noembed or TikTok oembed call and the journey needs no network.
 - The fake AI log lives in the Worker's memory. The journey clears it with `DELETE /__verify/ai-calls` before it starts.

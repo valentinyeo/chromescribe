@@ -33,7 +33,7 @@ It copies `dashboard/wrangler.toml` without the `[ai]` block into `$CS_VERIFY_DI
 
 `scripts/fake-ai-entry.mjs` imports the real Worker from `dashboard/src/index.ts` and adds one thing to `env`: an `AI` object whose `run(model, input, options)` answers deterministically and never touches the network. Whisper `@cf/openai/whisper-large-v3-turbo` returns `text` plus `segments`; `@cf/google/gemma-4-26b-a4b-it` returns a three-section `## TL;DR` / `## Summary` / `## Talking Points` markdown for the summary call and a JSON `{category, tags}` for the classification call. It logs every call as model, gateway task, input unit and input size, served at `GET /__verify/ai-calls` and cleared with `DELETE /__verify/ai-calls`.
 
-Ready means `GET /api/transcripts` returns `"success":true` and one seeded transcript body reads back from R2. A full real seed takes about 35 seconds.
+Ready means `GET /api/transcripts` returns `"success":true` and one seeded transcript body reads back from R2. A full real seed takes a few seconds, not minutes.
 
 - `--seed real` (default) seeds 4000 transcripts across 82 categories and 76 channels, 157 queue rows in mixed states, and an average of 4600 words per transcript.
 - `--seed small` seeds 6 transcripts for a quick smoke. Every journey still runs.
@@ -137,7 +137,7 @@ home and video pages, the home keyboard shortcuts and command menu, the article 
 - TikTok and live YouTube downloads do not work from a datacenter host. The shell journeys use stubs, and the real paths run on the Windows box.
 - `queue.sh`, `process.sh` and `monitor.sh` read the API base from `CHROMESCRIBE_API`, default the workers.dev host. Their journeys point it at the local instance and fake only outside systems: `yt-dlp`, Jina Reader, FXTwitter, YouTube oEmbed and Workers AI. No journey stubs `curl` on the `queue-drain` and `process` paths.
 - A second instance needs its own `CS_VERIFY_DIR` and `CS_VERIFY_PORT`. Two runs sharing one state directory corrupt each other.
-- The real seed writes about 120 MB of transcript markdown into the state directory. `cleanup` removes it.
+- The real seed writes about 230 MB of transcript markdown into the state directory. `cleanup` removes it.
 
 pstack: 0.15.46
 
