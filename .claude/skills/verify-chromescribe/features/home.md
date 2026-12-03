@@ -25,10 +25,10 @@ The home page lists every transcript newest first, filters by category chip, by 
 ## How to get to it (user POV)
 
 - Open `/` (the route also answers on `/index.html`).
-- Type in the search box; after the library loads its placeholder reads `Search <total> transcripts`.
+- Type in the search box; at phone width tap the search icon first to open it. After the library loads the placeholder reads `Search <total> transcripts`.
 - Read a card's TL;DR preview, category and read time without opening it.
 - Choose a chip under the category bar, choose `More` to show every chip and `Less` to collapse the bar, or choose the channel name on any card.
-- Open a card's `⋮` actions and choose `Delete`.
+- Open a card's `⋮` actions and choose `Delete` at desktop width. Below 641px the card has no actions, so delete from the video page More panel instead.
 
 ## Driving it with cs-verify
 
@@ -41,11 +41,11 @@ Preconditions:
 - **Chips match the API.** The journey compares the chip count with `GET /api/categories` plus the five fixed chips (All and four pinned clusters).
 - **A new transcript appears.** The journey publishes a scratch article through `POST /api/transcribe`, reloads `/` and finds its title in the grid.
 - **Card previews.** The scratch card's `.card-readtime` matches the row's word count; at desktop width its `.card-summary` shows the TL;DR lead line after the content fetch.
-- **Search narrows.** The journey fills `#searchInput` with the scratch title. Only one card remains.
+- **Search narrows.** At 390 by 844 the journey taps `#mobileSearchBtn` to open the search overlay, fills `#searchInput` with the scratch title, and only one card remains.
 - **Category filters.** The journey reads the first card's category and clicks the matching chip in the category bar. `#stats` reads `N of M videos` and every rendered card carries that category.
 - **Category expand.** At desktop width the journey clicks `#categoryExpand`, requires `#categoryFilters` to carry `expanded`, and requires `localStorage["cs-categories-expanded"]` to read `1`.
 - **Channel filters.** The journey opens `/?channel=<name>` from a card's channel link and checks the same `N of M` line.
-- **Delete writes.** The journey opens the card's `⋮`, accepts the confirm dialog and chooses `Delete`. The card leaves the grid, the page sends `DELETE /api/transcripts/<id>`, and `GET /api/transcripts/<id>` returns 404.
+- **Delete writes.** At 1280 by 800, where the card action is visible, the journey opens the card's `⋮`, accepts the confirm dialog and chooses `Delete`. The card leaves the grid, the page sends `DELETE /api/transcripts/<id>`, and `GET /api/transcripts/<id>` returns 404.
 - **Thumbnails and sources.** Video cards request `GET /api/thumb/<videoId>`; article cards put `/api/transcripts/<id>/source` behind `Open original`, proven by `cs-verify journey article-source`.
 - **Proof.** `proof/home/home-phone.png` shows the populated grid, and `proof/home/home-after-delete.png` shows the scratch card gone.
 
@@ -55,5 +55,6 @@ Preconditions:
 - Thumbnails 404 locally because seed rows have no stored thumbnail; that console error is expected and is not an assertion.
 - The card summary preview is hidden below 641px, so the journey checks it at 1280 by 800.
 - The category expand control is hidden at phone width, where the bar scrolls sideways instead; the journey checks it at 1280 by 800.
+- The card `⋮` actions, including Delete and Open original, are hidden below 641px, and the phone menu has neither. On a phone the delete path is the video page More panel.
 - Search is client-side. It only matches rows already loaded, so assert after `#stats` carries a number.
 - Deleting a seeded row changes later counts. The journey creates and deletes its own scratch transcript, so reruns keep the seed intact.
