@@ -21,7 +21,7 @@ An article transcript stores its original link in the markdown `**Source:**` lin
 
 ## How to get to it (user POV)
 
-- Open `/`, open an article card's `⋮` actions and choose `Open original`.
+- Open `/`, open an article card's `⋮` actions at desktop width and choose `Open original`. Below 641px the card has no actions, so open `/transcript.html?id=<id>` and choose `Open original` in the More panel instead.
 - Open an article transcript at `/transcript.html?id=<id>` and choose `Open original` in the More panel.
 
 ## Driving it with cs-verify
@@ -33,7 +33,7 @@ Preconditions:
 
 - **Create.** Run `cs-verify journey article-source`. It posts a scratch article whose body carries `**Source:** https://example.com/<slug>`.
 - **Redirect.** `GET /api/transcripts/<id>/source` without following redirects returns 302 and `Location: https://example.com/<slug>`.
-- **Card link.** Reload `/`, find the scratch card's `Open original` anchor and require `href="/api/transcripts/<id>/source"`.
+- **Card link.** Reload `/` and read the scratch card's `Open original` anchor from the DOM, requiring `href="/api/transcripts/<id>/source"`. The anchor is in the DOM at phone width but only visible at desktop width.
 - **Missing.** `GET /api/transcripts/<unknown id>/source` returns 404.
 - **Cleanup.** The journey deletes the scratch transcript.
 - **Proof.** `proof/article-source/article-source-card.png`.
@@ -43,5 +43,6 @@ Preconditions:
 - Do not follow redirects when asserting the route, or the browser or fetch lands on example.com.
 - The source line must stand on its own and start with `**Source:**`; a link inside a sentence is not used.
 - The video page reads the same markdown directly for its own `Open original`, so only the card uses the redirect.
+- The card action is hidden below 641px; the video page More panel is the phone path. The journey reads the anchor's `href` at phone width and does not click it.
 - The local Worker runs with the API gate off; the redirect is same-origin, and the Access bypass is a production concern.
 - Delete the scratch transcript at the end so a rerun does not leave rows.
