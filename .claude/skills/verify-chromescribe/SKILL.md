@@ -42,7 +42,7 @@ Ready means `GET /api/transcripts` returns `"success":true` and one seeded trans
 
 ## Doctor
 
-`$S/cs-verify doctor` is read-only and takes a few seconds. It checks the recorded pid is alive, the local config has no `[ai]` block, the config's `main` is the fake AI entry, `GET /__verify/ai-calls` answers on the running instance, the API answers, the home page is 200, a transcript body reads back from R2, and prints the D1 counts and the commit. Every failed check carries the command that fixes it.
+`$S/cs-verify doctor` is read-only and takes a few seconds. It checks the recorded pid is alive, `ffmpeg` is on PATH, the local config has no `[ai]` block, the config's `main` is the fake AI entry, `GET /__verify/ai-calls` answers on the running instance, the API answers, the home page is 200, a transcript body reads back from R2, and prints the D1 counts and the commit. Every failed check carries the command that fixes it.
 
 Run it before the first journey and whenever anything looks off.
 

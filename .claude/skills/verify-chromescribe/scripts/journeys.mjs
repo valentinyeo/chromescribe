@@ -475,6 +475,17 @@ async function queue(j) {
     j.check('Retry wrote pending to D1', row?.status === 'pending', row?.status);
     await j.shot('queue-after-retry');
 
+    const third = await json(j, '/api/queue', { method: 'POST', body: { url: `https://www.youtube.com/watch?v=${youtubeId('C')}` } });
+    created.push(third.id);
+    await json(j, `/api/queue/${third.id}`, { method: 'PUT', body: { status: 'failed', error: 'Journey remove reason' } });
+    await page.reload();
+    await page.waitForFunction(() => /queue entries/.test(document.querySelector('#count')?.textContent || ''));
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator(`#failed button[data-action="remove"][data-id="${third.id}"]`).click();
+    await page.waitForFunction(id => !document.querySelector(`#failed button[data-action="remove"][data-id="${id}"]`), third.id);
+    const afterRemove = await json(j, '/api/queue/all?limit=200');
+    j.check('Remove deletes the failed row after the confirm dialog', !afterRemove.some(item => item.id === third.id), `row ${third.id} gone from the API`);
+
     await j.api(`/api/queue/${first.id}`, { method: 'DELETE' });
     await j.api(`/api/queue/${second.id}`, { method: 'DELETE' });
     created.length = 0;
