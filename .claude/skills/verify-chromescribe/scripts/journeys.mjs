@@ -1010,6 +1010,62 @@ printf 'audio' > "$file"
   j.check('monitor.sh sends no Telegram message by default', !calls.includes('api.telegram.org'));
 }
 
+async function channelBackfill(j) {
+  const stale = join(j.proofDir, 'stub', 'channel-backfill');
+  rmSync(stale, { recursive: true, force: true });
+  const tools = pipelineTools(j, 'channel-backfill', ['monitor.sh']);
+  writeFileSync(join(tools.dir, 'backfill_jimmyreilly.sh'), readFileSync(join(ROOT, 'backfill_jimmyreilly.sh'), 'utf8')
+    .split('https://chromescribe-dashboard.ancient-glitter-9ac9.workers.dev').join(j.base));
+  const existing = j.d1('SELECT video_id FROM transcripts ORDER BY created_at ASC, id ASC LIMIT 1')[0].video_id;
+  const fresh = youtubeId('NEW');
+  writeStub(tools.dir, 'yt-dlp', `#!/bin/bash
+if printf '%s' "$*" | grep -q -- '--flat-playlist'; then
+  printf '%s\\t%s\\n' ${JSON.stringify(existing)} 'Journey existing video'
+  printf '%s\\t%s\\n' ${JSON.stringify(fresh)} 'Journey fresh video'
+  exit 0
+fi
+file=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) file="$2"; shift 2;;
+    *) shift;;
+  esac
+done
+ffmpeg -hide_banner -loglevel error -f lavfi -i sine=frequency=440:duration=10 -c:a aac -b:a 64k -f mp4 -y "\${file//%(ext)s/m4a}"
+`);
+  const env = { ...tools.env, CHROMESCRIBE_TELEGRAM: '0' };
+  const transcripts = [];
+  try {
+    const existingRow = (await j.api(`/api/transcripts?video_id=${encodeURIComponent(existing)}`)).json?.data?.[0];
+    j.check('the oldest seeded video is already in the library', Boolean(existingRow?.id), `${existing} -> id ${existingRow?.id || 'missing'}`);
+
+    const mark = devLogMark(j);
+    const run = j.run('bash', [join(tools.dir, 'backfill_jimmyreilly.sh')], { cwd: tools.dir, env, timeout: 240000 });
+    await j.sleep(800);
+    const runLog = existsSync(join(tools.dir, 'backfill_jimmyreilly.log')) ? readFileSync(join(tools.dir, 'backfill_jimmyreilly.log'), 'utf8') : '';
+    const processed = existsSync(join(tools.dir, '.processed_videos')) ? readFileSync(join(tools.dir, '.processed_videos'), 'utf8') : '';
+    const workerLog = devLogSince(j, mark);
+    const freshRow = j.d1(`SELECT id, title FROM transcripts WHERE video_id = '${fresh}'`)[0];
+    if (freshRow?.id) transcripts.push(freshRow.id);
+    j.check('the backfill enumerates the channel list', run.code === 0 && run.stdout.includes('Enumerated 2 videos'), `${run.code} ${run.stdout.trim().split('\n')[0] || run.stderr.trim().slice(0, 120)}`);
+    j.check('an already transcribed video is skipped', run.stdout.includes(`SKIP (already in dashboard): ${existing}`), run.stdout.trim().split('\n').find(line => line.includes('SKIP')) || 'no skip line');
+    j.check('a missing video runs the real monitor.sh', run.stdout.includes(`PROCESS: ${fresh}`) && runLog.includes(`Force mode: processing video ${fresh}`), runLog.split('\n').find(line => line.includes('Force mode')) || 'no force line');
+    j.check('the fresh video is transcribed and analyzed', runLog.includes('Transcribed and uploaded as #') && runLog.includes('Analysis complete'), runLog.split('\n').filter(line => line.includes('Transcribed and uploaded') || line.includes('Analysis complete')).join(' | ').slice(0, 200));
+    j.check('the backfill reports its final counts', run.stdout.includes('=== backfill end: 1 ok, 1 skip, 0 fail of 2 ==='), run.stdout.trim().split('\n').slice(-1)[0]);
+    j.check('the fresh transcript is written through the real handlers', Boolean(freshRow?.id) && workerLog.includes('POST /api/transcribe 201') && workerLog.includes(`POST /api/transcripts/${freshRow?.id}/analyze`), `id ${freshRow?.id}, ${workerLog.split('\n').filter(line => line.includes('transcribe') || line.includes('analyze')).slice(-2).join(' | ')}`);
+    const body = freshRow?.id ? await j.api(`/api/transcript/${freshRow.id}/content`) : { status: 0, text: '' };
+    j.check('the fresh transcript carries the summary', body.status === 200 && /^## TL;DR$/m.test(body.text), `HTTP ${body.status} ${body.text.length} bytes`);
+    j.check('both ids are recorded as processed', processed.includes(existing) && processed.includes(fresh), processed.trim().split('\n').join(', '));
+    j.check('the run sends no Telegram message', !runLog.includes('Telegram sent'), runLog.includes('Telegram') ? runLog.split('\n').filter(line => line.includes('Telegram')).join(' | ') : 'no Telegram line');
+    const proofFile = join(j.proofDir, 'channel-backfill.json');
+    writeFileSync(proofFile, JSON.stringify({ existing, fresh, row: freshRow, stdout: run.stdout.trim(), log: runLog.trim(), processed: processed.trim() }, null, 2));
+    j.proof.push(proofFile);
+  } finally {
+    for (const id of transcripts) await removeTranscript(j, id);
+    for (const row of j.d1(`SELECT id FROM transcripts WHERE video_id = '${fresh}'`)) await removeTranscript(j, row.id);
+  }
+}
+
 async function addChannel(j) {
   const dir = join(j.proofDir, 'stub', 'add-channel');
   rmSync(dir, { recursive: true, force: true });
@@ -1295,6 +1351,7 @@ export const journeys = {
   'summary-repair': summaryRepair,
   backfill,
   monitor,
+  'channel-backfill': channelBackfill,
   extension,
   'phone-share': phoneShare,
   'add-channel': addChannel,
