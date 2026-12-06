@@ -1217,6 +1217,48 @@ async function articleSource(j) {
   }
 }
 
+async function articleReader(j) {
+  const title = `Journey article reader ${STAMP}`;
+  let created = null;
+  let raw = null;
+  try {
+    created = await createArticle(j, title);
+    j.check('scratch article written through the API', created?.id > 0, `id ${created?.id}`);
+    const source = `https://example.com/${encodeURIComponent(title)}`;
+    const page = await j.open(`/transcript.html?id=${created.id}`);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('#articleReader')).display !== 'none');
+    const layout = await page.evaluate(() => ({
+      player: getComputedStyle(document.querySelector('#videoWrapper')).display,
+      reader: getComputedStyle(document.querySelector('#articleReader')).display,
+      side: getComputedStyle(document.querySelector('.transcript-side')).display,
+      contentInReader: document.querySelector('#articleReader')?.contains(document.querySelector('#content')),
+    }));
+    j.check('article transcripts open in the reader layout', layout.player === 'none' && layout.reader === 'flex' && layout.side === 'none' && layout.contentInReader, JSON.stringify(layout));
+    j.check('reader title comes from the markdown heading', (await page.textContent('#title')).trim() === title, (await page.textContent('#title')).trim());
+    const meta = (await page.textContent('#meta')).trim();
+    j.check('reader metadata names the article host and read time', meta.includes('example.com') && meta.includes('min read'), meta);
+    const readerText = (await page.locator('#articleReader').textContent()).replace(/\s+/g, ' ');
+    j.check('reader shows the stored TL;DR and summary', readerText.includes('Seed lead line') && readerText.includes('A short article used by the verification journey'), readerText.slice(0, 160));
+    j.check('phone summary card carries the same TL;DR', (await page.textContent('#mobileSummary')).includes('Seed lead line'), (await page.textContent('#mobileSummary')).slice(0, 120));
+    const original = page.locator('.open-original').first();
+    j.check('reader links to the original article', (await original.getAttribute('href')) === source && (await original.textContent()).trim() === 'Read original →', `${await original.getAttribute('href')} ${(await original.textContent()).trim()}`);
+    j.check('reader content came from the real API', j.apiCalls.some(call => call.startsWith(`200 GET /api/transcripts/${created.id}`)) && j.apiCalls.some(call => call.startsWith(`200 GET /api/transcript/${created.id}/content`)), j.apiCalls.join(', '));
+    await j.shot('article-reader-phone');
+
+    const rawTitle = `Journey article reader raw ${STAMP}`;
+    raw = await json(j, '/api/transcribe', {
+      method: 'POST',
+      body: { url: `https://example.com/${encodeURIComponent(rawTitle)}-${STAMP}`, markdown_content: rawMarkdown(rawTitle) },
+    });
+    const rawPage = await j.open(`/transcript.html?id=${raw.id}`);
+    await rawPage.waitForFunction(() => getComputedStyle(document.querySelector('#articleReader')).display !== 'none');
+    j.check('reader without a TL;DR shows the empty summary', (await rawPage.textContent('#mobileSummary')).includes('No summary yet.'), (await rawPage.textContent('#mobileSummary')).trim());
+  } finally {
+    if (created?.id) await removeTranscript(j, created.id);
+    if (raw?.id) await removeTranscript(j, raw.id);
+  }
+}
+
 async function androidUpdates(j) {
   const latest = await j.api('/api/android/latest');
   j.check('latest update metadata is served', latest.status === 200 && latest.json?.versionCode === 7, `HTTP ${latest.status} ${latest.text.slice(0, 120)}`);
@@ -1356,6 +1398,7 @@ export const journeys = {
   'phone-share': phoneShare,
   'add-channel': addChannel,
   'article-source': articleSource,
+  'article-reader': articleReader,
   'android-updates': androidUpdates,
   'update-transcript': updateTranscript,
 };
