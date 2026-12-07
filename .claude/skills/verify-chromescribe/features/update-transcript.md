@@ -4,6 +4,7 @@ journey: update-transcript
 paths:
   - dashboard/src/index.ts
   - update_transcript.py
+  - cf_access.py
 ---
 
 # Update a transcript

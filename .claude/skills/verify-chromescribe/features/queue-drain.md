@@ -3,6 +3,13 @@ name: queue-drain
 journey: queue-drain
 paths:
   - queue.sh
+  - process.sh
+  - monitor.sh
+  - upload_article.py
+  - fxtwitter_article.py
+  - cf_access.py
+  - lib/cf_access.sh
+  - lib/analyze.sh
 ---
 
 # queue.sh drain loop

@@ -900,7 +900,7 @@ async function backfill(j) {
     j.check('refine_category.sh excludes the source category', refined.json?.data?.category === 'Local Verification', refined.json?.data?.category || 'no category');
 
     const dry = j.run('bash', [join(dir, 'refine_category.sh'), 'Local Verification', '--dry-run'], { env });
-    j.check('refine_category.sh --dry-run lists the category and stops', dry.code === 0 && /Found \d+ transcripts in category 'Local Verification'/.test(dry.stdout) && !dry.stdout.includes('Refining #'), dry.stdout.trim().replace(/\s+/g, ' ').slice(0, 140));
+    j.check('refine_category.sh --dry-run reports the count and stops', dry.code === 0 && /Found \d+ transcripts in category 'Local Verification'/.test(dry.stdout) && !dry.stdout.includes('Refining #'), dry.stdout.trim().replace(/\s+/g, ' ').slice(0, 140));
 
     const proofFile = join(j.proofDir, 'backfill.json');
     writeFileSync(proofFile, JSON.stringify({ id, summaries: summaries.stdout.trim(), summarize: summarize.stdout.trim(), classify: classify.stdout.trim(), refine: refine.stdout.trim(), dry_run: dry.stdout.trim() }, null, 2));
@@ -981,6 +981,7 @@ async function monitor(j) {
   writeFileSync(join(dir, 'lib', 'analyze.sh'), readFileSync(join(ROOT, 'lib', 'analyze.sh')));
   writeFileSync(join(dir, 'channels.txt'), 'UC00000000000000000000 # fallback\n');
   const log = join(dir, 'curl.log');
+  writeFileSync(log, '');
   curlStub(dir, log, `  *analyze*) printf '%s' '{"success":true,"data":{"summarized":true,"word_count":900,"category":"Health"}}';;
   *transcribe*) printf '%s' '{"success":true,"data":{"id":42,"title":"Journey monitor video"}}';;
   `);;
@@ -997,10 +998,8 @@ printf 'audio' > "$file"
   writeStub(dir, 'ffmpeg', '#!/bin/bash\nexit 0\n');
   const video = 'MONITOR0001';
   mkdirSync(join(dir, 'home'), { recursive: true });
-  const result = j.run('bash', [join(dir, 'monitor.sh'), '--force', video, 'Journey monitor video'], {
-    cwd: dir,
-    env: { HOME: join(dir, 'home'), PATH: join(dir, 'bin') + ':' + process.env.PATH, CF_ACCESS_CLIENT_ID: 'verify-id', CF_ACCESS_CLIENT_SECRET: 'verify-secret', CHROMESCRIBE_TELEGRAM: '0' },
-  });
+  const env = { HOME: join(dir, 'home'), PATH: join(dir, 'bin') + ':' + process.env.PATH, CF_ACCESS_CLIENT_ID: 'verify-id', CF_ACCESS_CLIENT_SECRET: 'verify-secret', CHROMESCRIBE_TELEGRAM: '0' };
+  const result = j.run('bash', [join(dir, 'monitor.sh'), '--force', video, 'Journey monitor video'], { cwd: dir, env });
   const calls = existsSync(log) ? readFileSync(log, 'utf8') : '';
   const processed = existsSync(join(dir, '.processed_videos')) ? readFileSync(join(dir, '.processed_videos'), 'utf8') : '';
   j.check('monitor.sh exits 0', result.code === 0, result.stderr.trim().slice(0, 120));
@@ -1008,6 +1007,83 @@ printf 'audio' > "$file"
   j.check('monitor.sh reports hosted analysis', result.stdout.includes('Analysis complete (word_count=900, category=Health)'), result.stdout.trim().split('\n').filter(line => line.includes('Analysis')).join(' | '));
   j.check('monitor.sh records the video as processed', processed.includes(video), processed.trim());
   j.check('monitor.sh sends no Telegram message by default', !calls.includes('api.telegram.org'));
+
+  const telegram = j.run('bash', [join(dir, 'monitor.sh'), '--force', 'MONITOR0002', 'Journey monitor telegram video'], {
+    cwd: dir,
+    env: { ...env, CHROMESCRIBE_TELEGRAM: '1', TELEGRAM_TINYDICTATION_BOT_TOKEN: 'verify-token' },
+  });
+  const telegramCalls = existsSync(log) ? readFileSync(log, 'utf8') : '';
+  j.check('monitor.sh sends Telegram only when enabled', telegram.code === 0 && telegram.stdout.includes('Telegram sent') && telegramCalls.includes('api.telegram.org'), telegram.stdout.trim().split('\n').filter(line => line.includes('Telegram')).join(' | '));
+
+  const poll = stub(j, 'monitor-poll');
+  mkdirSync(join(poll, 'lib'), { recursive: true });
+  mkdirSync(join(poll, 'home'), { recursive: true });
+  writeFileSync(join(poll, 'monitor.sh'), readFileSync(join(ROOT, 'monitor.sh')));
+  writeFileSync(join(poll, 'lib', 'cf_access.sh'), readFileSync(join(ROOT, 'lib', 'cf_access.sh')));
+  writeFileSync(join(poll, 'lib', 'analyze.sh'), readFileSync(join(ROOT, 'lib', 'analyze.sh')));
+  writeFileSync(join(poll, 'channels.txt'), '');
+  const channels = (await j.api('/api/channels')).json?.data || [];
+  const youtube = channels.find(channel => channel.platform === 'youtube' && !channel.paused);
+  const tiktok = channels.filter(channel => channel.platform === 'tiktok' && !channel.paused);
+  const pollVideo = youtubeId('POLL');
+  const pollTitle = `Journey poll video ${STAMP}`;
+  let pollId = 0;
+  try {
+    if (!youtube) {
+      j.check('an active YouTube channel exists for the polling run', false, 'no active YouTube channel in the seed');
+    } else {
+      for (const channel of tiktok) {
+        const paused = await j.api(`/api/channels/${encodeURIComponent(channel.id)}`, { method: 'PATCH', body: { paused: true } });
+        if (paused.status !== 200) throw new Error(`Could not pause ${channel.id}: HTTP ${paused.status}`);
+      }
+      writeFileSync(join(poll, 'lib', 'youtube_feed.py'), `import sys\nif sys.argv[1] == ${JSON.stringify(youtube.id)}:\n    print(${JSON.stringify(`${pollVideo}\t${pollTitle}`)})\n`);
+      writeStub(poll, 'yt-dlp', `#!/bin/bash
+file=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) file="$2"; shift 2;;
+    *) shift;;
+  esac
+done
+printf 'audio' > "$file"
+`);
+      writeStub(poll, 'curl', `#!/bin/bash
+case "$*" in
+  *youtube.com/shorts/*) printf '404'; exit 0;;
+esac
+exec ${JSON.stringify(REAL_CURL)} "$@"
+`);
+      const mark = devLogMark(j);
+      const polled = j.run('bash', [join(poll, 'monitor.sh')], {
+        cwd: poll,
+        env: {
+          HOME: join(poll, 'home'),
+          PATH: join(poll, 'bin') + ':' + process.env.PATH,
+          CHROMESCRIBE_API: j.base,
+          CF_ACCESS_CLIENT_ID: 'verify-id',
+          CF_ACCESS_CLIENT_SECRET: 'verify-secret',
+          CHROMESCRIBE_TELEGRAM: '0',
+        },
+        timeout: 240000,
+      });
+      await j.sleep(800);
+      const workerLog = devLogSince(j, mark);
+      const row = j.d1(`SELECT id FROM transcripts WHERE video_id = '${pollVideo}'`)[0];
+      pollId = row?.id || 0;
+      const pollProcessed = existsSync(join(poll, '.processed_videos')) ? readFileSync(join(poll, '.processed_videos'), 'utf8') : '';
+      j.check('monitor.sh polls the active channels from the real API', polled.code === 0 && workerLog.includes('GET /api/channels 200'), `${polled.code} ${workerLog.split('\n').filter(line => line.includes('GET /api/channels')).slice(-1).join(' | ')}`);
+      j.check('the polling run processes the stubbed new upload only', polled.stdout.includes(`Checking channel: ${youtube.id}`) && polled.stdout.includes('Done. Processed 1 new video(s) today.'), polled.stdout.trim().split('\n').slice(-2).join(' | '));
+      j.check('the polled video is transcribed and analyzed through the real handlers', Boolean(pollId) && polled.stdout.includes(`Transcribed and uploaded as #${pollId}`) && polled.stdout.includes('Analysis complete'), polled.stdout.trim().split('\n').filter(line => line.includes('Transcribed and uploaded') || line.includes('Analysis complete')).join(' | '));
+      const body = pollId ? await j.api(`/api/transcript/${pollId}/content`) : { status: 0, text: '' };
+      j.check('the polled transcript carries the summary', body.status === 200 && /^## TL;DR$/m.test(body.text), `HTTP ${body.status} ${body.text.length} bytes`);
+      j.check('the polling run records the video and sends no Telegram message', pollProcessed.includes(pollVideo) && !workerLog.includes('api.telegram.org'), pollProcessed.trim());
+    }
+  } finally {
+    for (const channel of tiktok) {
+      await j.api(`/api/channels/${encodeURIComponent(channel.id)}`, { method: 'PATCH', body: { paused: false } });
+    }
+    if (pollId) await removeTranscript(j, pollId);
+  }
 }
 
 async function channelBackfill(j) {
@@ -1252,7 +1328,9 @@ async function articleReader(j) {
     });
     const rawPage = await j.open(`/transcript.html?id=${raw.id}`);
     await rawPage.waitForFunction(() => getComputedStyle(document.querySelector('#articleReader')).display !== 'none');
-    j.check('reader without a TL;DR shows the empty summary', (await rawPage.textContent('#mobileSummary')).includes('No summary yet.'), (await rawPage.textContent('#mobileSummary')).trim());
+    const banner = rawPage.locator('#articleReader .summarize-banner');
+    j.check('reader without a TL;DR shows the visible Summarize banner', await banner.count() === 1 && await banner.isVisible() && (await banner.textContent()).includes('Not summarized yet'), (await banner.textContent().catch(() => '')).trim());
+    j.check('the hidden phone summary reads No summary yet', (await rawPage.textContent('#mobileSummary')).includes('No summary yet.'), (await rawPage.textContent('#mobileSummary')).trim());
   } finally {
     if (created?.id) await removeTranscript(j, created.id);
     if (raw?.id) await removeTranscript(j, raw.id);
