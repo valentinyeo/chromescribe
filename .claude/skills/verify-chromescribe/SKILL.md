@@ -86,10 +86,10 @@ Production does each of these and the local instance does not. Each line names w
 - **Jina Reader, FXTwitter and YouTube oEmbed.** The `curl` wrapper answers these outside hosts and passes every other URL to the real `curl`.
 - **VPSManager terminal.** The `extension` journey stubs the `chrome` API because the terminal at `localhost:7681` is not started.
 - **Codex through `hax`.** `cli-learn` and `cli-lens` fake `hax` and `yt-dlp`, so they prove the CLI plumbing, not the learning output.
-- **Telegram.** Notifications are off by default (`CHROMESCRIBE_TELEGRAM`). The `monitor` journey checks that no message is sent, and the pipeline `curl` wrapper answers Telegram if one is.
+- **Telegram.** Notifications are off by default (`CHROMESCRIBE_TELEGRAM`). The `monitor` journey checks both the default no-send and the enabled send, and the pipeline `curl` wrapper answers Telegram if one is sent.
 - **Windows TikTok drain task.** The `phone-share` journey queues full and short TikTok links through the API but no journey drains them; draining runs only on the Windows box.
 - **The Android app.** It lives in its own repo. The `phone-share`, `android-updates` and `queue` journeys drive the API it calls.
-- **Known gap: the `monitor` journey still stubs `curl` for our own API.** `queue-drain` runs the real `monitor.sh` against the local Worker for one video, which covers the force path. No journey drives the channel polling path, because `--force` returns before it reads `GET /api/channels?active=1`.
+- **Channel polling without our API stub.** The `monitor` journey stubs `lib/youtube_feed.py` and the YouTube Shorts check, pauses the active TikTok channels for the run, and drives the real `monitor.sh` polling loop against the local Worker: it reads `GET /api/channels?active=1`, transcribes one new upload through the real handlers and restores the paused channels. `queue-drain` covers the `--force` hand-off.
 
 ## Evidence
 
@@ -135,7 +135,7 @@ home and video pages, the home keyboard shortcuts and command menu, the article 
 - Master is protected: push a branch, open a PR with `Author model:` lines, and wait for the `pstack-verifier` verdict. It is the only required check. Never merge on FAIL.
 - No code comments in any file, YAML and shell included. `node tools/strip-comments.mjs .` removes them.
 - TikTok and live YouTube downloads do not work from a datacenter host. The shell journeys use stubs, and the real paths run on the Windows box.
-- `queue.sh`, `process.sh` and `monitor.sh` read the API base from `CHROMESCRIBE_API`, default the workers.dev host. Their journeys point it at the local instance and fake only outside systems: `yt-dlp`, Jina Reader, FXTwitter, YouTube oEmbed and Workers AI. No journey stubs `curl` on the `queue-drain` and `process` paths.
+- `queue.sh`, `process.sh` and `monitor.sh` read the API base from `CHROMESCRIBE_API`, default the workers.dev host. Their journeys point it at the local instance and fake only outside systems: `yt-dlp`, Jina Reader, FXTwitter, YouTube oEmbed, the YouTube feed, the YouTube Shorts check and Workers AI. No journey stubs `curl` on the `queue-drain`, `process` or monitor polling paths.
 - A second instance needs its own `CS_VERIFY_DIR` and `CS_VERIFY_PORT`. Two runs sharing one state directory corrupt each other.
 - The real seed writes about 230 MB of transcript markdown into the state directory. `cleanup` removes it.
 

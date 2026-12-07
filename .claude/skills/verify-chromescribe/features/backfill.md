@@ -6,6 +6,7 @@ paths:
   - backfill_summarize.sh
   - backfill_classify.sh
   - refine_category.sh
+  - lib/cf_access.sh
   - dashboard/src/index.ts
 ---
 
@@ -18,7 +19,7 @@ The backfill scripts repair a library that already exists. They ask the Worker t
 - `backfill-missing-summaries` reads transcripts missing a TL;DR, or the ids it is given, and posts each to `/api/transcripts/<id>/summarize`.
 - `backfill-listed-summaries` posts a fixed id list to the same summarize route and prints a pass/fail total.
 - `backfill-classify` classifies every transcript with no category, or every row with `--force`, through `/api/transcripts/<id>/classify`.
-- `refine-category` finds every transcript in one category and reclassifies it with that category excluded, with a `--dry-run` that only lists the rows.
+- `refine-category` finds every transcript in one category and reclassifies it with that category excluded, with a `--dry-run` that reports the count and stops before reclassifying.
 - `backfill-endpoints` are the `POST /api/transcripts/<id>/summarize` and `POST /api/transcripts/<id>/classify` handlers the scripts call; both write R2 and D1 through the real Worker.
 
 ## How to get to it (user POV)
@@ -41,7 +42,7 @@ Preconditions:
 - **Listed summaries.** `backfill_summarize.sh <id>` exits 0 and prints `Done. 1 ok, 0 failed, 1 total.`
 - **Classify.** `backfill_classify.sh` exits 0, prints `Done. Failed: 0`, and `GET /api/transcripts/<id>` returns category `Journey Verification`.
 - **Refine.** `refine_category.sh "Journey Verification"` exits 0, prints `Done. Failed: 0`, and the row moves to `Local Verification` because the fake AI is given the source category as excluded.
-- **Dry run.** `refine_category.sh "Local Verification" --dry-run` lists the rows in that category and stops before any `Refining #` line.
+- **Dry run.** `refine_category.sh "Local Verification" --dry-run` reports the row count in that category and stops before any `Refining #` line.
 - **Proof.** `proof/backfill/backfill.json` records the scratch id and every script's stdout.
 
 ## Gotchas

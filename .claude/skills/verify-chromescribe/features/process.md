@@ -5,6 +5,9 @@ paths:
   - process.sh
   - upload_article.py
   - fxtwitter_article.py
+  - cf_access.py
+  - lib/cf_access.sh
+  - lib/analyze.sh
   - dashboard/src/index.ts
 ---
 

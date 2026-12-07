@@ -4,6 +4,8 @@ journey: monitor
 paths:
   - monitor.sh
   - lib/youtube_feed.py
+  - lib/cf_access.sh
+  - lib/analyze.sh
 ---
 
 # monitor.sh
@@ -30,17 +32,22 @@ paths:
 
 Preconditions:
 
-- `cs-verify launch` is ok, but the journey never talks to it.
-- The journey copies `monitor.sh`, `lib/cf_access.sh` and `lib/analyze.sh` into a temp directory, with stub `curl`, `yt-dlp` and `ffmpeg` on `PATH`.
+- `cs-verify launch` and `cs-verify doctor` are ok. The force run stubs our API; the polling run drives the real local Worker.
+- The force run copies `monitor.sh`, `lib/cf_access.sh` and `lib/analyze.sh` into a temp directory, with stub `curl`, `yt-dlp` and `ffmpeg` on `PATH`.
+- The polling run copies the same files into a second temp directory, stubs `lib/youtube_feed.py` and the YouTube Shorts check, and leaves the Worker, D1 and R2 real. It pauses the seeded TikTok channels for the run because TikTok blocks datacenter IPs, then restores them.
 
 - **Force one video.** Run `cs-verify journey monitor`. The journey runs `monitor.sh --force MONITOR0001 "Journey monitor video"` with `CHROMESCRIBE_TELEGRAM=0`.
 - **Upload and analysis.** stdout must show `Transcribed and uploaded as #42` and `Analysis complete (word_count=900, category=Health)`.
 - **State.** `.processed_videos` must contain `MONITOR0001`.
 - **No notification.** The recorded curl calls must not include `api.telegram.org`.
+- **Notification enabled.** A second force run with `CHROMESCRIBE_TELEGRAM=1` must print `Telegram sent` and record one `api.telegram.org` call.
+- **Channel polling.** The journey runs `monitor.sh` with no `--force` against the local Worker. stdout must show `Checking channels for new videos`, `Checking channel: <id>`, `Transcribed and uploaded as #<id>`, `Analysis complete`, and `Done. Processed 1 new video(s) today.` The Worker log must show `GET /api/channels 200`, and the new row's stored body must carry `## TL;DR`.
+- **Polling state.** `.processed_videos` must contain the polled video id, and the polling run must send no Telegram message.
 
 ## Gotchas
 
-- The channel polling path calls the YouTube feed through `lib/youtube_feed.py`. The journey uses `--force` so no feed call happens.
+- The polling run stubs `lib/youtube_feed.py` and the YouTube Shorts check, because both are outside systems. The Worker, D1 and R2 are real. The stub returns one new video for one active YouTube channel and nothing for the rest.
+- The polling run pauses the seeded TikTok channels and restores them in its `finally` block, so no journey makes a datacenter TikTok request.
 - `--force` does not skip already processed ids; it is the manual path.
-- Telegram stays off unless the environment sets `CHROMESCRIBE_TELEGRAM=1`. The journey asserts the default.
+- Telegram stays off unless the environment sets `CHROMESCRIBE_TELEGRAM=1`. Both the default and enabled branches are driven with the curl stub.
 - Real transcription needs Workers AI and live downloads. The stubs answer both, and the real HTTP handling is covered by the dashboard tests.
