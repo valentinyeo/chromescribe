@@ -37,7 +37,7 @@ Preconditions:
 - `cs-verify launch` reports ready and `cs-verify doctor` is ok.
 - The seed contains at least one category and one channel.
 
-- **Library loads.** Run `cs-verify journey home`. The card grid fills and `#stats` shows the same total as `GET /api/transcripts?total`.
+- **Library loads.** Run `cs-verify journey home`. The card grid fills and `#stats` shows the same total as the `total` field of `GET /api/transcripts?limit=1`.
 - **Chips match the API.** The journey compares the chip count with `GET /api/categories` plus the five fixed chips (All and four pinned clusters).
 - **A new transcript appears.** The journey publishes a scratch article through `POST /api/transcribe`, reloads `/` and finds its title in the grid.
 - **Card previews.** The scratch card's `.card-readtime` matches the row's word count; at desktop width its `.card-summary` shows the TL;DR lead line after the content fetch.
@@ -52,7 +52,7 @@ Preconditions:
 ## Gotchas
 
 - The page loads every transcript in the background so search sees the whole library. With the real seed that is 4000 rows and the page stays busy for a few seconds after the first cards render.
-- Thumbnails 404 locally because seed rows have no stored thumbnail; that console error is expected and is not an assertion.
+- Thumbnails 404 locally because the seeded ids are not real YouTube or TikTok videos, so `/api/thumb/<videoId>` finds nothing to cache; a real id fetches and caches in R2 and answers 200. That console error is expected and is not an assertion.
 - The card summary preview is hidden below 641px, so the journey checks it at 1280 by 800.
 - The category expand control is hidden at phone width, where the bar scrolls sideways instead; the journey checks it at 1280 by 800.
 - The card `⋮` actions, including Delete and Open original, are hidden below 641px, and the phone menu has neither. On a phone the delete path is the video page More panel.

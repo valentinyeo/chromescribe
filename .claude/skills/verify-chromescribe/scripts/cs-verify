@@ -109,7 +109,7 @@ const HELP = {
     ],
     output: 'file, title, api calls and console errors.',
     examples: ['cs-verify shot / home', 'cs-verify shot / home-desktop home --width 1280 --height 800', 'cs-verify shot "/transcript.html?id=1" video'],
-    notes: ['Thumbnails 404 locally because seed rows have no stored thumbnail; that console error is expected.'],
+    notes: ['Thumbnails 404 locally because the seeded ids are not real YouTube or TikTok videos, so /api/thumb/<videoId> has nothing to cache; a real id fetches and caches in R2. That console error is expected.'],
   },
   cleanup: {
     usage: 'cs-verify cleanup [--dry-run]',
