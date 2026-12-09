@@ -95,7 +95,7 @@ Production does each of these and the local instance does not. Each line names w
 
 - Journeys save screenshots under `/tmp/cs-verify/proof/<feature>/` and return every check with its pass state and detail.
 - `$S/cs-verify shot <path> <name> [--width N] [--height N]` saves one page to `proof/<name>-<width>.png` and prints its `/api/` calls with status plus console errors. 390 by 844 is the phone frame; 1280 by 800 is desktop.
-- Thumbnails 404 locally because seed rows have no stored thumbnail. That console error is expected.
+- Thumbnails 404 locally because the seeded ids are not real YouTube or TikTok videos, so there is nothing for `/api/thumb/<videoId>` to cache; a real id fetches and caches in R2. That console error is expected.
 - For a page change, proof is a phone screenshot from `shot` before and after the change, plus the journey that covers the changed control.
 - For an action, the proof is the request, the response, the written row or file, and the page showing it.
 

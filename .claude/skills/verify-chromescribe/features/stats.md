@@ -29,7 +29,7 @@ Preconditions:
 - The real seed has 4000 transcripts across 82 categories.
 
 - **Open stats.** Run `cs-verify journey stats`. The journey opens `/stats.html` and waits for `#transcript-count`.
-- **Counts match.** `#transcript-count` equals `GET /api/transcripts?total`; the `#category-groups` row count equals `GET /api/categories`.
+- **Counts match.** `#transcript-count` equals the `total` field of `GET /api/transcripts?limit=1`; the `#category-groups` row count equals `GET /api/categories`.
 - **Prefixes.** `#r2-groups` includes the `content/` prefix created by the seed markdown.
 - **Media.** `#media-banner` reads `No video or audio files stored`.
 - **Proof.** `proof/stats/stats-desktop.png`.
