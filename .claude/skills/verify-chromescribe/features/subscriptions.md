@@ -38,7 +38,7 @@ Preconditions:
 - **Filter.** Filling `#filter` with the handle makes `#count` start with `1 of`.
 - **Pause and resume.** Clicking the row's `Pause` button makes the row read `Paused` and `GET /api/channels` report `paused: 1`. Clicking `Resume` reverses both.
 - **Remove.** Accepting the confirm dialog and clicking `Remove` takes the row out of the list, and the channel disappears from `GET /api/channels`.
-- **Refresh.** `chromescribe channels --refresh` posts to `/api/channels/<id>/refresh`; the CLI journey proves the CLI side, and the Worker test covers the resolution.
+- **Refresh.** `chromescribe channels --refresh` posts to `/api/channels/<id>/refresh`; `cli/test/cli.test.mjs` proves the CLI side, and the Worker test covers the resolution.
 - **Proof.** `proof/subscriptions/subscriptions-phone.png` and `subscriptions-after-remove.png`.
 
 ## Gotchas
