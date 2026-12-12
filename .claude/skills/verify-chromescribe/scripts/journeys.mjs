@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, copyFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 
 const STAMP = Date.now().toString(36);
@@ -1351,6 +1352,72 @@ async function androidUpdates(j) {
   j.proof.push(file);
 }
 
+async function accessGate(j) {
+  const live = await j.api('/api/transcripts');
+  j.check('the launched instance runs with the gate off', live.status === 200 && live.json?.success === true, `HTTP ${live.status}`);
+
+  const gate = await import(pathToFileURL(join(ROOT, 'dashboard/src/access-gate.mjs')).href);
+  const worker = (await import(pathToFileURL(join(ROOT, 'dashboard/src/index.ts')).href)).default;
+  const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) };
+  const pair = await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
+  const foreign = await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'journey-key' };
+  const getKeys = async () => [jwk];
+  const audience = 'journey-audience';
+  const gateEnv = { CHRO10_API_GATE: '1', ACCESS_AUD: audience };
+  const b64 = bytes => Buffer.from(bytes).toString('base64url');
+  const sign = async (payload, options = {}) => {
+    const header = b64(JSON.stringify({ alg: options.alg || 'RS256', kid: options.kid || 'journey-key', typ: 'JWT' }));
+    const body = b64(JSON.stringify(payload));
+    const key = options.key || pair.privateKey;
+    const signature = await crypto.subtle.sign(algorithm, key, new TextEncoder().encode(`${header}.${body}`));
+    return `${header}.${body}.${b64(new Uint8Array(signature))}`;
+  };
+  const claims = () => ({ aud: [audience], iss: gate.ACCESS_TEAM_DOMAIN, exp: Math.floor(Date.now() / 1000) + 600 });
+  const apiRequest = token => new Request('https://chromescribe.yeoux.net/api/transcripts', token ? { headers: { 'Cf-Access-Jwt-Assertion': token } } : {});
+  const good = await sign(claims());
+
+  const refused = await worker.fetch(apiRequest(), gateEnv);
+  const refusedBody = await refused.text();
+  j.check(
+    'the real Worker refuses a signed-out API call with the gate on',
+    refused.status === 401 && refusedBody.includes('Login required') && refused.headers.get('cache-control') === 'no-store',
+    `HTTP ${refused.status} ${refusedBody}`
+  );
+
+  const badHeader = await worker.fetch(apiRequest('not.a.jwt'), gateEnv);
+  j.check('a malformed login is refused at the route', badHeader.status === 401, `HTTP ${badHeader.status}`);
+
+  const allowed = await gate.accessGate(apiRequest(good), gateEnv, getKeys);
+  const verified = await gate.verifyAccessJwt(good, audience, getKeys);
+  j.check('a valid Access login passes the gate', allowed === null && verified === true, `gate ${allowed === null ? 'passed' : 'refused'}, verify ${verified}`);
+
+  const rejected = [];
+  for (const [label, token] of [
+    ['forged signature', await sign(claims(), { key: foreign.privateKey })],
+    ['expired login', await sign({ ...claims(), exp: Math.floor(Date.now() / 1000) - 1 })],
+    ['foreign audience', await sign({ ...claims(), aud: ['someone-else'] })],
+    ['foreign issuer', await sign({ ...claims(), iss: 'https://evil.cloudflareaccess.com' })],
+    ['unknown key id', await sign(claims(), { kid: 'unknown' })],
+    ['none algorithm', await sign(claims(), { alg: 'none' })],
+    ['malformed token', 'garbage'],
+  ]) {
+    const result = await gate.accessGate(apiRequest(token), gateEnv, getKeys);
+    rejected.push({ label, status: result?.status ?? 200 });
+  }
+  j.check('forged, expired, foreign and malformed logins are refused', rejected.every(row => row.status === 401), JSON.stringify(rejected));
+
+  const noAudience = await gate.accessGate(apiRequest(good), { CHRO10_API_GATE: '1' }, getKeys);
+  j.check('a missing audience setting refuses everyone', noAudience?.status === 401, `HTTP ${noAudience?.status}`);
+
+  const report = await worker.fetch(new Request('https://chromescribe.yeoux.net/reports/abcdefabcdef'), { ...gateEnv, TRANSCRIPTS: { get: async () => null } });
+  j.check('public report pages stay open with the gate on', report.status === 404, `HTTP ${report.status}`);
+
+  const file = join(j.proofDir, 'access-gate.json');
+  writeFileSync(file, JSON.stringify({ live: { status: live.status }, refused: { status: refused.status, body: refusedBody }, accepted: true, rejected, report: { status: report.status } }, null, 2));
+  j.proof.push(file);
+}
+
 async function homeCommands(j) {
   const page = await j.open('/');
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -1478,5 +1545,6 @@ export const journeys = {
   'article-source': articleSource,
   'article-reader': articleReader,
   'android-updates': androidUpdates,
+  'access-gate': accessGate,
   'update-transcript': updateTranscript,
 };

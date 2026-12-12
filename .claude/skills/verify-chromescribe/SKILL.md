@@ -79,11 +79,12 @@ AI routes (`/api/whisper`, `/api/transcribe` audio, `/api/transcripts/:id/analyz
 Production does each of these and the local instance does not. Each line names where the step is covered instead.
 
 - **Workers AI and AI Gateway.** Locally `scripts/fake-ai-entry.mjs` answers `env.AI`. The real handlers run against that fake. Model output, gateway tags and billing are seen only on the live site.
-- **Access login and the API gate.** Launch sets `CHRO10_API_GATE=0`. The gate is covered by `dashboard/test/access-gate.test.mjs`, and every deploy runs `tools/live-check.mjs --require-login`, which fails unless the live API refuses calls without a login.
+- **Access login and the API gate.** Launch sets `CHRO10_API_GATE=0`, so the live route cannot show the refusal. The `access-gate` journey drives the real Worker `fetch` and `dashboard/src/access-gate.mjs` with the switch on and a generated key pair. The production login is covered by `dashboard/test/access-gate.test.mjs`, and every deploy runs `tools/live-check.mjs --require-login`, which fails unless the live API refuses calls without a login.
 - **Remote D1, R2 and the custom domain.** Locally they are wrangler's local stores on `127.0.0.1`. `tools/live-check.mjs` checks the live pages, the API and the public reports after every deploy.
 - **YouTube and TikTok downloads.** `yt-dlp` is faked. TikTok blocks datacenter IPs, so real downloads run only on the Windows box.
 - **ffmpeg chunking for audio over 500 KB.** The fake download is 10 seconds of audio, so only the direct upload runs. The chunked path and `/api/whisper` chunk uploads are not driven by any journey.
 - **Jina Reader, FXTwitter and YouTube oEmbed.** The `curl` wrapper answers these outside hosts and passes every other URL to the real `curl`.
+- **Deepgram speech for Read aloud.** No journey calls `GET /api/speak/<id>`, so no speech is synthesized locally. The `video` journey checks the control and `dashboard/test/` covers the handler; the live site is the only place the real audio is produced.
 - **VPSManager terminal.** The `extension` journey stubs the `chrome` API because the terminal at `localhost:7681` is not started.
 - **Codex through `hax`.** `cli-learn` and `cli-lens` fake `hax` and `yt-dlp`, so they prove the CLI plumbing, not the learning output.
 - **Telegram.** Notifications are off by default (`CHROMESCRIBE_TELEGRAM`). The `monitor` journey checks both the default no-send and the enabled send, and the pipeline `curl` wrapper answers Telegram if one is sent.
@@ -124,9 +125,9 @@ git status --short
 
 ## Features
 
-`features/README.md` indexes 27 mapped features, and each file carries its own `paths:` globs and `journey:` id:
+`features/README.md` indexes 28 mapped features, and each file carries its own `paths:` globs and `journey:` id:
 
-home and video pages, the home keyboard shortcuts and command menu, the article original link, the article reader, add video, queue, subscriptions, reports and the public report page, stats, settings, the shared theme, the CLI query and channel commands, CLI learn and lens, `process.sh`, `queue.sh`, `monitor.sh`, adding a channel to `channels.txt` from the shell, summary repair, transcript backfill and category refine, backfilling a whole channel through `backfill_jimmyreilly.sh`, the extension, the phone share API, the Android app update API, and transcript updates through `PUT /api/transcripts/<id>` and `update_transcript.py`.
+home and video pages, the home keyboard shortcuts and command menu, the article original link, the article reader, add video, queue, subscriptions, reports and the public report page, the API access gate, stats, settings, the shared theme, the CLI query and channel commands, CLI learn and lens, `process.sh`, `queue.sh`, `monitor.sh`, adding a channel to `channels.txt` from the shell, summary repair, transcript backfill and category refine, backfilling a whole channel through `backfill_jimmyreilly.sh`, the extension, the phone share API, the Android app update API, and transcript updates through `PUT /api/transcripts/<id>` and `update_transcript.py`.
 
 `tools/feature-map.test.js` fails when a page route, a `dashboard/public/*.html` file, a literal `/api/` route, an API module, a shell pipeline, a `cli/chromescribe` subcommand or a `cli/README.md` command is missing from the map, when a feature file lacks front matter or the four H2 sections, or when the README index drifts.
 
