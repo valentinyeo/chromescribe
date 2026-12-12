@@ -39,7 +39,7 @@ Each feature file starts with YAML front matter carrying `name`, `journey` and a
 
 ## Features
 
-Coverage: 27 of 27 features mapped.
+Coverage: 28 of 28 features mapped.
 
 - [Home list, search and categories](./home.md) covers `/` and `/index.html`, search, category chips, channel filtering and card delete.
 - [Home keyboard shortcuts and command menu](./home-commands.md) covers the `?` shortcut list, the `Ctrl+K` command menu, card selection and single-key navigation on `/`.
@@ -50,6 +50,7 @@ Coverage: 27 of 27 features mapped.
 - [Queue page](./queue.md) covers `/queue.html`, the four columns, Retry and Remove.
 - [Subscriptions page](./subscriptions.md) covers `/subscriptions.html`, filter, subscribe, pause, resume and remove.
 - [Reports and public report pages](./reports.md) covers `/reports.html` and the public `/reports/<id>` page.
+- [API access gate](./access-gate.md) covers `CHRO10_API_GATE`, the `Cf-Access-Jwt-Assertion` check, the 401 refusal and the public report pages that stay open.
 - [Stats page](./stats.md) covers `/stats.html` storage, media, transcript and category counts.
 - [Settings page](./settings.md) covers `/settings.html` docs and copy buttons.
 - [Shared theme](./theme.md) covers the three-state theme on `/` and `/transcript.html`.
