@@ -64,7 +64,7 @@ $S/cs-verify select --base origin/master
 
 It reads the `paths:` globs in each feature file and lists the features whose files changed. An unmatched change under `dashboard/src` or `dashboard/public` selects every feature; docs-only changes select none.
 
-Use the browser for anything a user sees. Use the Node test suites for logic, and the CLI and shell journeys for the pipelines. The suites are the commands of CI's `tests` job:
+Use the browser for anything a user sees. Use the Node test suites for logic, and the CLI and shell journeys for the pipelines. The suites are the commands CI runs through `tools/run-checks.sh` in the `pstack-verifier` job:
 
 ```bash
 node --test tools/*.test.js
