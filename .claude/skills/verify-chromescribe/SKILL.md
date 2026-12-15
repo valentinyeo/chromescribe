@@ -124,9 +124,9 @@ git status --short
 
 ## Features
 
-`features/README.md` indexes 27 mapped features, and each file carries its own `paths:` globs and `journey:` id:
+`features/README.md` indexes 28 mapped features, and each file carries its own `paths:` globs and `journey:` id:
 
-home and video pages, the home keyboard shortcuts and command menu, the article original link, the article reader, add video, queue, subscriptions, reports and the public report page, stats, settings, the shared theme, the CLI query and channel commands, CLI learn and lens, `process.sh`, `queue.sh`, `monitor.sh`, adding a channel to `channels.txt` from the shell, summary repair, transcript backfill and category refine, backfilling a whole channel through `backfill_jimmyreilly.sh`, the extension, the phone share API, the Android app update API, and transcript updates through `PUT /api/transcripts/<id>` and `update_transcript.py`.
+home and video pages, the home keyboard shortcuts and command menu, the article original link, the article reader, add video, queue, subscriptions, reports and the public report page, stats, settings, the shared theme, the API login gate, the CLI query and channel commands, CLI learn and lens, `process.sh`, `queue.sh`, `monitor.sh`, adding a channel to `channels.txt` from the shell, summary repair, transcript backfill and category refine, backfilling a whole channel through `backfill_jimmyreilly.sh`, the extension, the phone share API, the Android app update API, and transcript updates through `PUT /api/transcripts/<id>` and `update_transcript.py`.
 
 `tools/feature-map.test.js` fails when a page route, a `dashboard/public/*.html` file, a literal `/api/` route, an API module, a shell pipeline, a `cli/chromescribe` subcommand or a `cli/README.md` command is missing from the map, when a feature file lacks front matter or the four H2 sections, or when the README index drifts.
 
@@ -135,7 +135,7 @@ home and video pages, the home keyboard shortcuts and command menu, the article 
 - Master is protected: push a branch, open a PR with `Author model:` lines, and wait for the `pstack-verifier` verdict. It is the only required check. Never merge on FAIL.
 - No code comments in any file, YAML and shell included. `node tools/strip-comments.mjs .` removes them.
 - TikTok and live YouTube downloads do not work from a datacenter host. The shell journeys use stubs, and the real paths run on the Windows box.
-- `queue.sh`, `process.sh` and `monitor.sh` read the API base from `CHROMESCRIBE_API`, default the workers.dev host. Their journeys point it at the local instance and fake only outside systems: `yt-dlp`, Jina Reader, FXTwitter, YouTube oEmbed, the YouTube feed, the YouTube Shorts check and Workers AI. No journey stubs `curl` on the `queue-drain`, `process` or monitor polling paths.
+- `queue.sh`, `process.sh` and `monitor.sh` read the API base from `CHROMESCRIBE_API`, default the workers.dev host. Their journeys point it at the local instance and fake only outside systems: `yt-dlp`, Jina Reader, FXTwitter, YouTube oEmbed, the YouTube feed, the YouTube Shorts check and Workers AI. No journey intercepts our own API with `curl`; the wrappers answer only outside systems and pass local API URLs to the real `curl`.
 - A second instance needs its own `CS_VERIFY_DIR` and `CS_VERIFY_PORT`. Two runs sharing one state directory corrupt each other.
 - The real seed writes about 230 MB of transcript markdown into the state directory. `cleanup` removes it.
 

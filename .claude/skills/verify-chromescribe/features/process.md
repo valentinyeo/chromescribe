@@ -17,9 +17,9 @@ paths:
 
 ## Sub-features
 
-- `process-video` downloads with `yt-dlp`, extracts audio with `ffmpeg`, and uploads small audio to `/api/transcribe`.
+- `process-video` downloads YouTube, TikTok and X video links with `yt-dlp`, extracts audio with `ffmpeg`, and uploads small audio to `/api/transcribe`.
 - `process-chunked` splits large audio and sends each chunk to `/api/whisper`, then uploads combined markdown.
-- `process-article` reads an article through Jina Reader or FXTwitter and uploads it with `upload_article.py`.
+- `process-article` reads an article or X post through Jina Reader or FXTwitter and uploads it with `upload_article.py`.
 - `process-existing` stops when the link is already transcribed.
 - `process-analysis` posts to `/api/transcripts/<id>/analyze` and warns instead of failing when it is not required.
 - `process-analysis-retry` retries that post up to three times with a doubling delay, and stops once the transcript already carries a TL;DR. See [Summary repair](./summary-repair.md).

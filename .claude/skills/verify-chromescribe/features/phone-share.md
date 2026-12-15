@@ -13,7 +13,7 @@ The Android app shares a link with `POST /api/queue`. The API accepts YouTube, T
 ## Sub-features
 
 - `share-youtube` accepts a strict YouTube link and returns `{queued, id, platform}`.
-- `share-tiktok` accepts full and short TikTok links.
+- `share-tiktok` accepts full TikTok links plus `/t/<code>`, `vm.tiktok.com/<code>` and `vt.tiktok.com/<code>` short links, storing short codes as `tiktok-short:<code>`.
 - `share-article` accepts any other safe https link with an `article:<hash>` id.
 - `share-duplicate` returns the existing pending row instead of a second one.
 - `share-refuse` rejects unsupported, local, IP, credentialed or malformed links with 400.
