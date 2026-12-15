@@ -19,7 +19,7 @@ paths:
 ## Sub-features
 
 - `drain-claim` marks a row `processing` before any work.
-- `drain-article` runs `process.sh` for article and TikTok rows.
+- `drain-article` runs `process.sh` for article and full or short TikTok rows.
 - `drain-video` hands YouTube rows to `monitor.sh --force`.
 - `drain-done` marks the row `done` after success.
 - `drain-fail` marks it `failed` with a sanitised, 500-character reason.

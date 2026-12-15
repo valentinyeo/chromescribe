@@ -46,4 +46,4 @@ Preconditions:
 - A YouTube URL or handle makes the API call YouTube to resolve the channel name, which fails offline. The journey subscribes a TikTok profile instead.
 - Remove needs a dialog handler.
 - Paused channels still count as subscriptions and still appear in the list.
-- The seeded channel list includes ten TikTok rows; both platforms share the page.
+- The seeded channel list includes nine TikTok rows; both platforms share the page.

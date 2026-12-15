@@ -1451,7 +1451,20 @@ async function updateTranscript(j) {
   }
 }
 
+async function accessGate(j) {
+  const unauth = await j.api('/api/transcripts?limit=1');
+  j.check('local launch answers the API without an Access login', unauth.status === 200 && unauth.json?.success === true, `HTTP ${unauth.status}`);
+  j.check('API responses carry no CORS origin header', !('access-control-allow-origin' in unauth.headers), JSON.stringify(unauth.headers));
+  const preflight = await j.api('/api/transcripts', { method: 'OPTIONS' });
+  j.check('OPTIONS carries Allow and no CORS headers', preflight.status === 204 && preflight.headers.allow === 'GET, POST, PUT, PATCH, DELETE, OPTIONS' && !('access-control-allow-origin' in preflight.headers), `HTTP ${preflight.status} Allow ${preflight.headers.allow}`);
+  const config = readFileSync(join(ROOT, 'dashboard', 'wrangler.toml'), 'utf8');
+  j.check('production config turns the API gate on', /^CHRO10_API_GATE = "1"$/m.test(config), 'dashboard/wrangler.toml');
+  const suite = j.run('node', ['--test', 'dashboard/test/access-gate.test.mjs'], { cwd: ROOT, timeout: 120000 });
+  j.check('gate rejects missing, forged, expired and wrong-audience logins', suite.code === 0 && /# fail 0/.test(suite.stdout), suite.stdout.trim().split('\n').slice(-6).join(' | ') || suite.stderr.trim().slice(0, 200));
+}
+
 export const journeys = {
+  'access-gate': accessGate,
   home,
   'home-commands': homeCommands,
   video,

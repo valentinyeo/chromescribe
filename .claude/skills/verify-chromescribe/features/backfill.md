@@ -17,15 +17,15 @@ The backfill scripts repair a library that already exists. They ask the Worker t
 ## Sub-features
 
 - `backfill-missing-summaries` reads transcripts missing a TL;DR, or the ids it is given, and posts each to `/api/transcripts/<id>/summarize`.
-- `backfill-listed-summaries` posts a fixed id list to the same summarize route and prints a pass/fail total.
+- `backfill-listed-summaries` posts a fixed id list from its first argument to the same summarize route and prints a pass/fail total.
 - `backfill-classify` classifies every transcript with no category, or every row with `--force`, through `/api/transcripts/<id>/classify`.
 - `refine-category` finds every transcript in one category and reclassifies it with that category excluded, with a `--dry-run` that reports the count and stops before reclassifying.
-- `backfill-endpoints` are the `POST /api/transcripts/<id>/summarize` and `POST /api/transcripts/<id>/classify` handlers the scripts call; both write R2 and D1 through the real Worker.
+- `backfill-endpoints` are the `POST /api/transcripts/<id>/summarize` and `POST /api/transcripts/<id>/classify` handlers the scripts call; summarize rewrites the R2 body and word count, and classify updates the D1 category and tags.
 
 ## How to get to it (user POV)
 
 - Run `bash backfill_summaries.sh <id> [<id> ...]` to fill in missing summaries.
-- Run `bash backfill_summarize.sh <id> [<id> ...]` to replace summaries for known ids.
+- Run `bash backfill_summarize.sh "<id> [<id> ...]"` to replace summaries for a space-separated id list in the first argument.
 - Run `bash backfill_classify.sh [--force]` to classify uncategorised transcripts.
 - Run `bash refine_category.sh "Source Category" [--dry-run]` to move a category's transcripts to better categories.
 

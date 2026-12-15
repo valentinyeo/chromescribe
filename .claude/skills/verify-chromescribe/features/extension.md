@@ -13,9 +13,9 @@ The Manifest V3 extension sends the current page to the local web terminal, adds
 ## Sub-features
 
 - `extension-toolbar` handles a toolbar click in `background.js`: it opens the existing transcript when the page is already transcribed, otherwise it sends the page to the local terminal.
-- `extension-context-menu` adds `Process with ChromeScribe` to the page and link context menus, and sends the clicked page or link to the local terminal.
-- `extension-terminal` posts the page URL to `http://localhost:7681/`, which runs `process.bat`.
-- `extension-youtube-buttons` adds Transcribe and watch-channel actions to watch, channel and card views.
+- `extension-context-menu` adds `Process with ChromeScribe` to the page and link context menus, opening the existing transcript when the clicked page or link is already transcribed and otherwise sending it to the local terminal.
+- `extension-terminal` opens `http://localhost:7681/` with the project directory, title and a `process.bat` command for the page URL.
+- `extension-youtube-buttons` adds Transcribe and watch-channel actions to watch, channel and card views; Watch channel subscribes through `POST /api/channels` and shows Subscribed or Already subscribed.
 - `extension-tiktok-saves` checks TikTok favourites every 15 minutes and queues new videos through `POST /api/queue`.
 - `extension-library-status` marks videos that already have a transcript.
 

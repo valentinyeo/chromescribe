@@ -39,7 +39,7 @@ Each feature file starts with YAML front matter carrying `name`, `journey` and a
 
 ## Features
 
-Coverage: 27 of 27 features mapped.
+Coverage: 28 of 28 features mapped.
 
 - [Home list, search and categories](./home.md) covers `/` and `/index.html`, search, category chips, channel filtering and card delete.
 - [Home keyboard shortcuts and command menu](./home-commands.md) covers the `?` shortcut list, the `Ctrl+K` command menu, card selection and single-key navigation on `/`.
@@ -53,6 +53,7 @@ Coverage: 27 of 27 features mapped.
 - [Stats page](./stats.md) covers `/stats.html` storage, media, transcript and category counts.
 - [Settings page](./settings.md) covers `/settings.html` docs and copy buttons.
 - [Shared theme](./theme.md) covers the three-state theme on `/` and `/transcript.html`.
+- [API login gate](./access-gate.md) covers the Cloudflare Access gate on `/api/*`, its 401 refusals, no CORS headers and the public report bypass.
 - [CLI query commands](./cli-query.md) covers `chromescribe list`, `search`, `get`, `cat`, `url` and `view`.
 - [CLI channel commands](./cli-channels.md) covers `channels`, `subscribe`, `unsubscribe`, `pause` and `resume`.
 - [CLI learn](./cli-learn.md) covers `chromescribe learn`.
