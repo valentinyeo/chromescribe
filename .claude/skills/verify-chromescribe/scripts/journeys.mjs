@@ -969,7 +969,11 @@ async function queueDrain(j) {
     if (videos) {
       for (const row of j.d1(`SELECT id FROM transcripts WHERE id > ${floor} AND video_id IN (${videos})`)) await removeTranscript(j, row.id);
     }
-    for (const row of drained) await j.api(`/api/queue/${row.id}`, { method: 'PUT', body: { status: 'pending' } }).catch(() => {});
+    for (const row of drained) {
+      const failed = await j.api(`/api/queue/${row.id}`, { method: 'PUT', body: { status: 'failed', error: 'Journey cleanup' } });
+      const pending = await j.api(`/api/queue/${row.id}`, { method: 'PUT', body: { status: 'pending' } });
+      if (failed.status !== 200 || pending.status !== 200) throw new Error(`Could not restore queue row ${row.id}: HTTP ${failed.status}/${pending.status}`);
+    }
   }
 }
 
@@ -1463,10 +1467,54 @@ async function accessGate(j) {
   j.check('gate rejects missing, forged, expired and wrong-audience logins', suite.code === 0 && /# fail 0/.test(suite.stdout), suite.stdout.trim().split('\n').slice(-6).join(' | ') || suite.stderr.trim().slice(0, 200));
 }
 
+async function homeScroll(j) {
+  const page = await j.open('/');
+  await page.waitForSelector('#videoGrid .card');
+  await page.waitForFunction(() => document.querySelectorAll('#videoGrid .card').length >= 2);
+  j.check('home disables the browser native scroll restoration', await page.evaluate(() => history.scrollRestoration) === 'manual');
+  await page.evaluate(() => window.scrollTo(0, 1200));
+  const saved = await page.evaluate(() => window.scrollY);
+  j.check('the list scrolls away from the top before opening a card', saved >= 1000, String(saved));
+  await page.evaluate(() => {
+    const link = [...document.querySelectorAll('#videoGrid a[href^="transcript.html"]')].find(a => {
+      const rect = a.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= window.innerHeight;
+    });
+    if (!link) throw new Error('no card link in the viewport');
+    link.click();
+  });
+  await page.waitForURL(/\/transcript\.html\?id=\d+/);
+  const stored = await page.evaluate(() => sessionStorage.getItem('cs-list-scroll'));
+  j.check('opening a card saves the list scroll offset', stored !== null && Math.abs(Number(stored) - saved) <= 2, `${stored} vs ${saved}`);
+  await page.goBack();
+  await page.waitForSelector('#videoGrid .card');
+  await page.waitForFunction(expected => Math.abs(window.scrollY - expected) <= 2, saved, { timeout: 15000 });
+  const restored = await page.evaluate(() => window.scrollY);
+  const cleared = await page.evaluate(() => sessionStorage.getItem('cs-list-scroll'));
+  j.check('returning to the list restores the offset and clears the saved value', Math.abs(restored - saved) <= 2 && cleared === null, `${restored} vs ${saved}, stored ${cleared}`);
+  await page.keyboard.press('j');
+  await page.evaluate(() => window.scrollTo(0, 700));
+  const keyboardSaved = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/\/transcript\.html\?id=\d+/);
+  const keyboardStored = await page.evaluate(() => sessionStorage.getItem('cs-list-scroll'));
+  j.check('opening the keyboard-selected card saves the scroll offset', keyboardStored !== null && Math.abs(Number(keyboardStored) - keyboardSaved) <= 2, `${keyboardStored} vs ${keyboardSaved}`);
+  await page.goBack();
+  await page.waitForSelector('#videoGrid .card');
+  await page.waitForFunction(expected => Math.abs(window.scrollY - expected) <= 2, keyboardSaved, { timeout: 15000 });
+  const keyboardRestored = await page.evaluate(() => window.scrollY);
+  j.check('returning from a keyboard-open card restores the offset', Math.abs(keyboardRestored - keyboardSaved) <= 2, `${keyboardRestored} vs ${keyboardSaved}`);
+  await page.evaluate(() => sessionStorage.removeItem('cs-list-scroll'));
+  await page.goto(j.url('/'), { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.scrollY === 0);
+  j.check('a fresh visit starts at the top of the list', await page.evaluate(() => window.scrollY) === 0);
+}
+
 export const journeys = {
   'access-gate': accessGate,
   home,
   'home-commands': homeCommands,
+  'home-scroll': homeScroll,
   video,
   'add-video': addVideo,
   queue,
