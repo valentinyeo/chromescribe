@@ -39,10 +39,11 @@ Each feature file starts with YAML front matter carrying `name`, `journey` and a
 
 ## Features
 
-Coverage: 28 of 28 features mapped.
+Coverage: 29 of 29 features mapped.
 
 - [Home list, search and categories](./home.md) covers `/` and `/index.html`, search, category chips, channel filtering and card delete.
 - [Home keyboard shortcuts and command menu](./home-commands.md) covers the `?` shortcut list, the `Ctrl+K` command menu, card selection and single-key navigation on `/`.
+- [Home list scroll restoration](./home-scroll.md) covers saving the home scroll offset when a card opens and restoring it on return.
 - [Video page](./video.md) covers `/transcript.html?id=<id>`, summary and transcript tabs, neighbour navigation, More actions, the command menu, read aloud and the missing-id error.
 - [Article original link](./article-source.md) covers `/api/transcripts/<id>/source` and the card `Open original` action.
 - [Article reader](./article-reader.md) covers the reader layout on `/transcript.html?id=<id>` for article transcripts, its summary, title, metadata and original link.

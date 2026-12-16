@@ -51,7 +51,7 @@ Preconditions:
 
 - `queue.sh` calls the API at `CHROMESCRIBE_API`, default the workers.dev host. The journey points it at the local instance, so the stub `curl` of older runs is gone.
 - Article and TikTok rows run the real `process.sh` from the repo copy. The video rows run the real `monitor.sh`.
-- `GET /api/queue` returns at most 10 pending rows, so one run drains 10 at most. The journey drains the oldest seeded video rows, then deletes the transcripts it wrote for them and puts them back to `pending`.
+- `GET /api/queue` returns at most 10 pending rows, so one run drains 10 at most. The journey drains the oldest seeded video rows, then deletes the transcripts it wrote for them and puts them back to `pending` by marking each `failed` and then retrying it, because the API only moves failed rows back to pending; `attempts` and `started_at` keep the values from the run.
 - Transcription and analysis reach the fake `env.AI` from `scripts/fake-ai-entry.mjs`. The handlers are real.
 - The failure branch needs a non-zero pipeline. `dashboard/test/queue-shell.test.mjs` covers its message cleanup.
 - TikTok must only drain from the Windows box. The journey never queues or drains a TikTok link.
