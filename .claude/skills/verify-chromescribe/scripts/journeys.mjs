@@ -1510,11 +1510,131 @@ async function homeScroll(j) {
   j.check('a fresh visit starts at the top of the list', await page.evaluate(() => window.scrollY) === 0);
 }
 
+async function homeClusters(j) {
+  const titles = {
+    AI: `Journey AI cluster ${STAMP}`,
+    Health: `Journey Health cluster ${STAMP}`,
+    Russia: `Journey Russia cluster ${STAMP}`,
+    SEO: `Journey SEO cluster ${STAMP}`,
+  };
+  const created = [];
+  try {
+    for (const title of Object.values(titles)) {
+      const row = await createArticle(j, title);
+      if (row?.id) created.push(row.id);
+    }
+    j.check('four cluster scratch articles are written', created.length === 4, created.join(', '));
+    const total = (await j.api('/api/transcripts?limit=1')).json.total;
+    const page = await j.open('/');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(j.url('/'), { waitUntil: 'networkidle' });
+    await page.waitForFunction(count => document.querySelector('#stats')?.textContent.trim() === `${count} videos`, total, { timeout: 20000 });
+    await page.waitForSelector('#categoryChips .category-chip');
+    const labels = await page.locator('#categoryChips .category-chip').evaluateAll(nodes => nodes.slice(0, 5).map(node => node.childNodes[0].textContent.trim()));
+    j.check('the pinned cluster chips lead the category bar', JSON.stringify(labels) === JSON.stringify(['All', 'AI', 'Health', 'Russia', 'SEO']), labels.join(', '));
+    const chip = name => page.locator('#categoryChips .category-chip').filter({ hasText: new RegExp('^' + name + '\\d+$') }).first();
+    const activeLabel = () => page.evaluate(() => document.querySelector('#categoryChips .category-chip.active')?.childNodes[0].textContent.trim() || '');
+    for (const [name, title] of Object.entries(titles)) {
+      const expected = Number((await chip(name).locator('.count').textContent()).trim());
+      j.check(`${name} chip reports a count`, expected >= 1, String(expected));
+      await chip(name).click();
+      await page.waitForFunction(({ name, expected }) => {
+        const active = [...document.querySelectorAll('#categoryChips .category-chip.active')].map(node => node.childNodes[0].textContent.trim());
+        return active.includes(name) && new RegExp('^' + expected + ' of ').test(document.querySelector('#stats')?.textContent.trim() || '');
+      }, { name, expected }, { timeout: 10000 });
+      const shown = await retryUntil(page.locator('#videoGrid .card').filter({ hasText: title }));
+      j.check(`${name} cluster filters the grid and shows its scratch card`, shown, `${expected} matched`);
+      if (name === 'AI') await j.shot('clusters-ai');
+      await chip('All').click();
+      await page.waitForFunction(count => document.querySelector('#stats')?.textContent.trim() === `${count} videos`, total, { timeout: 10000 });
+    }
+    await page.evaluate(() => document.activeElement?.blur());
+    for (const name of ['AI', 'Health', 'Russia', 'SEO', 'All']) {
+      await page.keyboard.press(']');
+      await page.waitForFunction(value => document.querySelector('#categoryChips .category-chip.active')?.childNodes[0].textContent.trim() === value, name);
+      j.check('] cycles the next cluster', (await activeLabel()) === name, await activeLabel());
+    }
+    await page.keyboard.press('[');
+    await page.waitForFunction(() => document.querySelector('#categoryChips .category-chip.active')?.childNodes[0].textContent.trim() === 'SEO');
+    j.check('[ wraps from All to SEO', (await activeLabel()) === 'SEO', await activeLabel());
+  } finally {
+    for (const id of created) await removeTranscript(j, id);
+  }
+}
+
+async function homePaging(j) {
+  const title = `Journey paging scratch ${STAMP}`;
+  let created = null;
+  try {
+    created = await createArticle(j, title);
+    j.check('scratch article written through the API', created?.id > 0, `id ${created?.id}`);
+    const total = (await j.api('/api/transcripts?limit=1')).json.total;
+    const first = await j.api('/api/transcripts?limit=5');
+    const firstRows = first.json?.data || [];
+    j.check('paged list returns the first page and total', first.status === 200 && firstRows.length === Math.min(5, total) && first.json?.total === total, `HTTP ${first.status}, ${firstRows.length} rows, total ${first.json?.total}`);
+    const sample = firstRows[0] || {};
+    j.check('paged rows carry card columns and no storage path', 'duration_formatted' in sample && 'created_at_formatted' in sample && !('srt_path' in sample), Object.keys(sample).join(', '));
+    const second = await j.api('/api/transcripts?limit=5&offset=5');
+    const secondRows = second.json?.data || [];
+    const overlap = secondRows.some(row => firstRows.some(firstRow => firstRow.id === row.id));
+    j.check('offset continues to the next non-overlapping page', second.status === 200 && secondRows.length === Math.max(0, Math.min(5, total - 5)) && !overlap, `${secondRows.length} rows, overlap ${overlap}`);
+    const clamped = await j.api('/api/transcripts?limit=100000');
+    const zero = await j.api('/api/transcripts?limit=0');
+    j.check('limit clamps between one and five hundred', (clamped.json?.data || []).length === Math.min(500, total) && (zero.json?.data || []).length === 1, `${(clamped.json?.data || []).length} and ${(zero.json?.data || []).length}`);
+    const conditional = await fetch(j.base + '/api/transcripts?limit=5');
+    const etag = conditional.headers.get('etag') || '';
+    const cacheControl = conditional.headers.get('cache-control') || '';
+    j.check('paged list carries an ETag and private cache control', /^"[0-9a-f]{64}"$/.test(etag) && /private/.test(cacheControl) && /no-cache/.test(cacheControl), `${etag} ${cacheControl}`);
+    const cached = await fetch(j.base + '/api/transcripts?limit=5', { headers: { 'If-None-Match': 'W/' + etag } });
+    const cachedBody = await cached.text();
+    j.check('matching If-None-Match answers 304 with an empty body', cached.status === 304 && cachedBody === '', `HTTP ${cached.status}, ${cachedBody.length} bytes`);
+    const stale = await fetch(j.base + '/api/transcripts?limit=5', { headers: { 'If-None-Match': '"' + '0'.repeat(64) + '"' } });
+    j.check('a different ETag answers 200', stale.status === 200, `HTTP ${stale.status}`);
+
+    const page = await j.open('/');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const requests = [];
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname === '/api/transcripts') requests.push({ limit: url.searchParams.get('limit'), offset: url.searchParams.get('offset') });
+    });
+    await page.goto(j.url('/'), { waitUntil: 'networkidle' });
+    await page.waitForFunction(count => document.querySelector('#stats')?.textContent.trim() === `${count} videos`, total, { timeout: 20000 });
+    j.check('home requests the first 60 rows first', requests.some(req => req.limit === '60' && req.offset === null), JSON.stringify(requests.slice(0, 3)));
+    if (total > 60) {
+      j.check('home fills the rest from offset pages of 500', requests.some(req => req.limit === '500' && req.offset === '60'), JSON.stringify(requests.slice(0, 12)));
+    }
+    await page.waitForSelector('#videoGrid .card');
+    const rendered = await page.locator('#videoGrid .card').count();
+    if (total > 60) {
+      j.check('home renders only the first batch of 60 cards before scrolling', rendered === 60, `${rendered} cards`);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForFunction(count => document.querySelectorAll('#videoGrid .card').length > count, rendered, { timeout: 15000 });
+      const grown = await page.locator('#videoGrid .card').count();
+      j.check('scrolling the sentinel renders another batch', grown > rendered, `${rendered} -> ${grown}`);
+      await j.shot('paging-home');
+    } else {
+      j.check('home renders every row when the library fits one batch', rendered === total, `${rendered} of ${total}`);
+      await j.shot('paging-home');
+    }
+    const oldest = await j.api(`/api/transcripts?limit=1&offset=${total - 1}`);
+    const oldestTitle = oldest.json?.data?.[0]?.title || '';
+    await page.fill('#searchInput', oldestTitle);
+    const found = await retryUntil(page.locator('#videoGrid .card').filter({ hasText: oldestTitle }));
+    const matches = await page.locator('#videoGrid .card').filter({ hasText: oldestTitle }).count();
+    j.check('search finds the oldest row after the full library merges', Boolean(oldestTitle) && found && matches === 1, `${oldestTitle} -> ${matches} card(s)`);
+  } finally {
+    if (created?.id) await removeTranscript(j, created.id);
+  }
+}
+
 export const journeys = {
   'access-gate': accessGate,
   home,
   'home-commands': homeCommands,
   'home-scroll': homeScroll,
+  'home-clusters': homeClusters,
+  'home-paging': homePaging,
   video,
   'add-video': addVideo,
   queue,
