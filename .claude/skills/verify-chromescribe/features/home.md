@@ -13,7 +13,7 @@ The home page lists every transcript newest first, filters by category chip, by 
 ## Sub-features
 
 - `home-list` renders the library count, category chips and lazily loaded cards.
-- `home-card-preview` shows each card's category, read time and relative age, and at desktop width a one-line TL;DR fetched through `GET /api/transcript/<id>/content`.
+- `home-card-preview` shows each card's category, read time and relative age, and at desktop width a two-line TL;DR preview fetched through `GET /api/transcript/<id>/content`.
 - `home-search` filters titles, channels, categories and tags as the user types.
 - `home-categories` filters by a category chip and restores All.
 - `home-category-expand` expands the category bar at desktop width with `More` and collapses it with `Less`, remembering the choice in `localStorage`.

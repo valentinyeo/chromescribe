@@ -1628,6 +1628,54 @@ async function homePaging(j) {
   }
 }
 
+async function xTwitter(j) {
+  const status = String(Date.now());
+  const articleStatus = String(Date.now() + 1);
+  const videoUrl = `https://x.com/journey/status/${status}`;
+  const articleUrl = `https://x.com/journey/status/${articleStatus}`;
+  const videoTitle = `Journey X video ${STAMP}`;
+  const articleTitle = `Journey X article ${STAMP}`;
+  const videoMarkdown = `# ${videoTitle}\n\n**Source:** ${videoUrl}\n**Date:** 2026-01-01\n**Type:** Video Transcription\n\n---\n\n## TL;DR\nX video lead line.\n\n## Summary\n**Bottom line:** X video summary.\n\n---\n\n## Full Transcript\n\n[00:01] Journey X transcript point one.\n`;
+  const articleMarkdown = markdown(articleTitle).replace(/^\*\*Source:\*\*.*$/m, `**Source:** ${articleUrl}`);
+  let video = null;
+  let article = null;
+  try {
+    const parsedId = j.run('python3', [join(ROOT, 'fxtwitter_article.py'), '--status-id', `https://twitter.com/journey/status/${status}`]);
+    j.check('fxtwitter_article.py reads a status id', parsedId.code === 0 && parsedId.stdout.trim() === status, parsedId.stdout.trim() || parsedId.stderr.trim().slice(0, 120));
+    video = await json(j, '/api/transcribe', { method: 'POST', body: { url: videoUrl, title: videoTitle, markdown_content: videoMarkdown } });
+    j.check('X video markdown creates a transcript', video?.id > 0, `id ${video?.id}`);
+    const videoRow = (await j.api(`/api/transcripts/${video.id}`)).json?.data;
+    j.check('X video keeps the x: id and X channel', videoRow?.video_id === `x:${status}` && videoRow?.channel === 'X', JSON.stringify({ video_id: videoRow?.video_id, channel: videoRow?.channel }));
+    const page = await j.open(`/transcript.html?id=${video.id}`);
+    await page.waitForFunction(() => document.querySelector('#title')?.textContent.trim());
+    j.check('X video page shows the transcript title', (await page.textContent('#title')).trim() === videoTitle, await page.textContent('#title'));
+    j.check('X video placeholder names the X platform', (await page.textContent('#placeholderPlatform')).trim() === 'X', await page.textContent('#placeholderPlatform'));
+    await page.locator('#videoWrapper').evaluate(node => node.click());
+    await page.waitForFunction(() => document.querySelector('#videoWrapper')?.classList.contains('playing'));
+    const src = await page.locator('#video').getAttribute('src');
+    j.check('X video plays through the inline X embed', src?.startsWith('https://platform.twitter.com/embed/Tweet.html') && src.includes(`id=${status}`), src);
+    await j.shot('x-video');
+    j.check('X video page read the row and body through the API', j.apiCalls.some(call => call.startsWith(`200 GET /api/transcripts/${video.id}`)) && j.apiCalls.some(call => call.startsWith(`200 GET /api/transcript/${video.id}/content`)), j.apiCalls.join(', '));
+
+    article = await json(j, '/api/transcribe', { method: 'POST', body: { url: articleUrl, title: articleTitle, markdown_content: articleMarkdown } });
+    j.check('X text status creates a transcript', article?.id > 0, `id ${article?.id}`);
+    const articleRow = (await j.api(`/api/transcripts/${article.id}`)).json?.data;
+    j.check('X text status becomes an article row for x.com', articleRow?.video_id?.startsWith('article:') && articleRow?.channel === 'x.com', JSON.stringify({ video_id: articleRow?.video_id, channel: articleRow?.channel }));
+    await page.goto(j.url(`/transcript.html?id=${article.id}`), { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('#articleReader')).display !== 'none');
+    const layout = await page.evaluate(() => ({
+      player: getComputedStyle(document.querySelector('#videoWrapper')).display,
+      side: getComputedStyle(document.querySelector('.transcript-side')).display,
+    }));
+    j.check('X text status opens in the article reader', layout.player === 'none' && layout.side === 'none', JSON.stringify(layout));
+    const original = page.locator('.open-original').first();
+    j.check('X article reader links to the post', (await original.getAttribute('href')) === articleUrl && (await original.textContent()).trim() === 'Read original →', `${await original.getAttribute('href')} ${(await original.textContent()).trim()}`);
+  } finally {
+    if (video?.id) await removeTranscript(j, video.id);
+    if (article?.id) await removeTranscript(j, article.id);
+  }
+}
+
 export const journeys = {
   'access-gate': accessGate,
   home,
@@ -1658,6 +1706,7 @@ export const journeys = {
   'add-channel': addChannel,
   'article-source': articleSource,
   'article-reader': articleReader,
+  'x-twitter': xTwitter,
   'android-updates': androidUpdates,
   'update-transcript': updateTranscript,
 };

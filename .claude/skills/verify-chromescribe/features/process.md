@@ -21,6 +21,7 @@ paths:
 - `process-chunked` splits large audio and sends each chunk to `/api/whisper`, then uploads combined markdown.
 - `process-article` reads an article or X post through Jina Reader or FXTwitter and uploads it with `upload_article.py`.
 - `process-existing` stops when the link is already transcribed.
+- `process-bot-check` retries a YouTube download over IPv6 once after a bot check and prints a clear error if the block remains.
 - `process-analysis` posts to `/api/transcripts/<id>/analyze` and warns instead of failing when it is not required.
 - `process-analysis-retry` retries that post up to three times with a doubling delay, and stops once the transcript already carries a TL;DR. See [Summary repair](./summary-repair.md).
 - `process-open` opens the transcript in Edge unless `CHROMESCRIBE_NO_OPEN=1`.

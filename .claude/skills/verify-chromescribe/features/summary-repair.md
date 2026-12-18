@@ -39,6 +39,6 @@ Preconditions:
 ## Gotchas
 
 - The repair is capped at five transcripts per run, looks only at the last 14 days and checks at most 200 recent candidate rows per run, so a bigger backlog drains one day at a time and AI spend stays bounded.
-- `lib/analyze.sh` uses the caller's `api_call` function, so `process.sh` and `monitor.sh` define it before sourcing the helper.
+- `lib/analyze.sh` uses the caller's `api_call` function; `process.sh` and `monitor.sh` define it in the same shell, so the helper calls it only when `chromescribe_analyze` runs.
 - The repair needs the cron entry in `dashboard/wrangler.toml`; merging to master deploys it.
 - Local `wrangler dev` only answers `/__scheduled` with `--test-scheduled`, which `cs-verify launch` passes.
