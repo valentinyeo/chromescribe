@@ -39,7 +39,7 @@ Each feature file starts with YAML front matter carrying `name`, `journey` and a
 
 ## Features
 
-Coverage: 31 of 31 features mapped.
+Coverage: 32 of 32 features mapped.
 
 - [Home list, search and categories](./home.md) covers `/` and `/index.html`, search, category chips, channel filtering and card delete.
 - [Home keyboard shortcuts and command menu](./home-commands.md) covers the `?` shortcut list, the `Ctrl+K` command menu, card selection and single-key navigation on `/`.
@@ -47,6 +47,7 @@ Coverage: 31 of 31 features mapped.
 - [Home pinned category clusters](./home-clusters.md) covers the AI, Health, Russia and SEO cluster chips, their matching rules, filtering and keyboard cycling.
 - [Home paged list loading](./home-paging.md) covers `/api/transcripts` limit and offset paging, ETag caching, the first-page load, background fill, sentinel batches and search over the merged list.
 - [Video page](./video.md) covers `/transcript.html?id=<id>`, summary and transcript tabs, neighbour navigation, More actions, the command menu, read aloud and the missing-id error.
+- [X (Twitter) posts and videos](./x-twitter.md) covers X video posts, X text posts or articles through FXTwitter, inline X playback and the article reader for X posts.
 - [Article original link](./article-source.md) covers `/api/transcripts/<id>/source` and the card `Open original` action.
 - [Article reader](./article-reader.md) covers the reader layout on `/transcript.html?id=<id>` for article transcripts, its summary, title, metadata and original link.
 - [Add video](./add-video.md) covers the home Add modal and the transcribe endpoint.

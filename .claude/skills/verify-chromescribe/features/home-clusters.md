@@ -7,12 +7,12 @@ paths:
 
 # Home pinned category clusters
 
-The home page pins four cross-cutting cluster chips before the generated categories: AI, Health, Russia and SEO. Each cluster matches transcripts by channel, category, title, tags or content keywords rather than a single category value, shows a count, filters the grid when selected, and joins the category keyboard cycle.
+The home page pins four cross-cutting cluster chips before the generated categories: AI, Health, Russia and SEO. Each cluster matches transcripts by channel, category, title or tags rather than a single category value, shows a count, filters the grid when selected, and joins the category keyboard cycle.
 
 ## Sub-features
 
 - `clusters-pinned` pins All, AI, Health, Russia and SEO as the first five category chips ahead of the category API chips.
-- `clusters-match-ai` matches AI tools, coding, technology and related channel, category or content terms.
+- `clusters-match-ai` matches AI tools, coding, technology and related channel, category, title or tag terms.
 - `clusters-match-health` matches health, nutrition, medicine, sleep, fitness and related channel terms.
 - `clusters-match-russia` matches Russia, Ukraine and related geopolitical terms.
 - `clusters-match-seo` matches SEO, keywords, backlinks, SERP and organic search terms.
@@ -42,7 +42,7 @@ Preconditions:
 
 - Cluster matching is client-side and reads the merged library after the background pages land, so wait for `#stats` to show the API total before checking counts.
 - A cluster can overlap a generated category; the active chip id is an internal sentinel such as `__health__`, while the visible label is the user-facing name.
-- The chip counts are hidden at phone width by CSS, though the text remains in the DOM; this journey runs at 1280 by 800.
+- The chip counts are hidden at every width by CSS, though the text remains in the DOM; the journey reads the hidden count text.
 - `[` and `]` only act when focus is outside an input or the Add form.
 - The keyboard cycle includes the pinned clusters only, not the generated category chips.
 - The scratch articles are deleted in the journey's `finally` block so reruns keep the seed intact.
