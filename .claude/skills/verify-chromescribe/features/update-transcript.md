@@ -47,4 +47,5 @@ Preconditions:
 - The script sends `markdown_content` and an optional `title` only; category and tags exist on the API route and need a direct request.
 - An empty `markdown_content` is ignored, so this route cannot blank a body; send replacement text instead.
 - The route reports the same `updated: true` when the body carries no recognized field, so assert the stored row rather than the flag alone.
+- Product gap: `update_transcript.py` prints an HTTP error but exits 0 because it catches `HTTPError` without a non-zero exit.
 - The scratch transcript is deleted in the journey's `finally` block, failed runs included.

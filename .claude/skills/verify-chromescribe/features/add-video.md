@@ -12,7 +12,7 @@ The Add Video form on the home page posts a link, an optional title and an optio
 
 ## Sub-features
 
-- `add-open` opens the modal from the `+ Add` button, the empty state, and the phone menu.
+- `add-open` opens the modal from the `+ Add` button, the empty state, the phone menu, and the phone floating `+` button.
 - `add-submit` posts the form fields as JSON, including `srt_content`, and shows the `Added!` toast from the handler's 200 response.
 - `add-error` shows the API error inside the form when the request fails.
 - `add-markdown` writes a transcript when the request carries `markdown_content`.
@@ -20,7 +20,7 @@ The Add Video form on the home page posts a link, an optional title and an optio
 ## How to get to it (user POV)
 
 - Choose `＋ Add` in the home header.
-- Choose `Add Video` in the phone menu, or `Add Your First Video` on the empty state.
+- Choose `Add Video` in the phone menu, the floating `+` button on a phone, or `Add Your First Video` on the empty state.
 - Fill the form and choose `Add Video`.
 
 ## Driving it with cs-verify
