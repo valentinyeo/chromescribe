@@ -19,7 +19,7 @@ The home page lists every transcript newest first, filters by category chip, by 
 - `home-category-expand` expands the category bar at desktop width with `More` and collapses it with `Less`, remembering the choice in `localStorage`.
 - `home-channel` filters by a channel through `/?channel=<name>`.
 - `home-thumbnails` loads each video card image through `GET /api/thumb/<videoId>`, which caches the image in R2.
-- `home-open-original` opens an article card's stored source through `/api/transcripts/<id>/source`.
+- `home-open-original` opens an article card's stored source through `/api/transcripts/<id>/source`; YouTube, TikTok and X cards link directly to their platform URL.
 - `home-delete` deletes one transcript from the card actions after a confirm.
 
 ## How to get to it (user POV)
@@ -39,14 +39,14 @@ Preconditions:
 
 - **Library loads.** Run `cs-verify journey home`. The card grid fills and `#stats` shows the same total as the `total` field of `GET /api/transcripts?limit=1`.
 - **Chips match the API.** The journey compares the chip count with `GET /api/categories` plus the five fixed chips (All and four pinned clusters).
-- **A new transcript appears.** The journey publishes a scratch article through `POST /api/transcribe`, reloads `/` and finds its title in the grid.
+- **A new transcript appears.** The journey publishes a scratch article through `POST /api/transcribe` before opening `/` and finds its title in the grid.
 - **Card previews.** The scratch card's `.card-readtime` matches the row's word count; at desktop width its `.card-summary` shows the TL;DR lead line after the content fetch.
 - **Search narrows.** At 390 by 844 the journey taps `#mobileSearchBtn` to open the search overlay, fills `#searchInput` with the scratch title, and only one card remains.
 - **Category filters.** The journey reads the first card's category and clicks the matching chip in the category bar. `#stats` reads `N of M videos` and every rendered card carries that category.
 - **Category expand.** At desktop width the journey clicks `#categoryExpand`, requires `#categoryFilters` to carry `expanded`, and requires `localStorage["cs-categories-expanded"]` to read `1`.
-- **Channel filters.** The journey opens `/?channel=<name>` from a card's channel link and checks the same `N of M` line.
+- **Channel filters.** The journey opens `/?channel=<name>` directly and checks the same `N of M` line; a card channel click filters in place and updates the URL through `history.replaceState`, as covered by the dashboard tests.
 - **Delete writes.** At 1280 by 800, where the card action is visible, the journey opens the card's `⋮`, accepts the confirm dialog and chooses `Delete`. The card leaves the grid, the page sends `DELETE /api/transcripts/<id>`, and `GET /api/transcripts/<id>` returns 404.
-- **Thumbnails and sources.** Video cards request `GET /api/thumb/<videoId>`; article cards put `/api/transcripts/<id>/source` behind `Open original`, proven by `cs-verify journey article-source`.
+- **Thumbnails and sources.** Video cards request `GET /api/thumb/<videoId>`; article cards put `/api/transcripts/<id>/source` behind `Open original`, proven by `cs-verify journey article-source`, while video cards link directly to their platform.
 - **Proof.** `proof/home/home-phone.png` shows the populated grid, and `proof/home/home-after-delete.png` shows the scratch card gone.
 
 ## Gotchas
@@ -56,5 +56,6 @@ Preconditions:
 - The card summary preview is hidden below 641px, so the journey checks it at 1280 by 800.
 - The category expand control is hidden at phone width, where the bar scrolls sideways instead; the journey checks it at 1280 by 800.
 - The card `⋮` actions, including Delete and Open original, are hidden below 641px, and the phone menu has neither. On a phone the delete path is the video page More panel.
+- Product gap: a TikTok card's `Open original` href is built as `https://www.tiktok.com/video/<id>` without the author handle.
 - Search is client-side. It only matches rows already loaded, so assert after `#stats` carries a number.
 - Deleting a seeded row changes later counts. The journey creates and deletes its own scratch transcript, so reruns keep the seed intact.

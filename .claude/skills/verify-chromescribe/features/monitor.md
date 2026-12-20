@@ -51,3 +51,4 @@ Preconditions:
 - `--force` does not skip already processed ids; it is the manual path.
 - Telegram stays off unless the environment sets `CHROMESCRIBE_TELEGRAM=1`. Both the default and enabled branches are driven with the curl stub.
 - Real transcription needs Workers AI and live downloads. The stubs answer both, and the real HTTP handling is covered by the dashboard tests.
+- Product gap: the multipart upload already summarizes and classifies through `/api/transcribe`, then `monitor.sh` calls `/api/transcripts/<id>/analyze` again for the same transcript, duplicating the model calls.

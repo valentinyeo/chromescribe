@@ -54,3 +54,4 @@ Preconditions:
 - Transcription and analysis reach the fake `env.AI` from `scripts/fake-ai-entry.mjs`. The handlers are real.
 - The chunked path only runs for audio over 500 KB. The fake audio is 10 seconds of 64k AAC, so the small-upload path is what runs.
 - Jina Reader, FXTwitter and YouTube oEmbed are the only faked network calls. `r.jina.ai` in particular is a real paid service.
+- Product gap: the small-audio multipart branch of `/api/transcribe` already summarizes and classifies the new transcript, then `process.sh` calls `/api/transcripts/<id>/analyze` again, paying for a second summarize and classify pass.

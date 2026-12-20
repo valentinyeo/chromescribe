@@ -301,6 +301,67 @@ async function home(j) {
   }
 }
 
+async function layout(j) {
+  const newest = (await j.api('/api/transcripts?limit=1')).json.data[0];
+  const page = await j.open('/');
+  await page.waitForSelector('#videoGrid .card');
+  const visible = async selector => page.locator(selector).first().isVisible();
+  j.check('phone header uses search and menu buttons with floating Add', await visible('#mobileSearchBtn') && await visible('#mobileMenuBtn') && await visible('.fab') && !(await visible('#headerMenu')) && !(await visible('#categoryExpand')));
+  const phoneCard = page.locator('#videoGrid .card').first();
+  const phoneSummary = await phoneCard.locator('.card-summary').first().evaluate(node => getComputedStyle(node).display);
+  const phoneActions = await phoneCard.locator('.card-actions').first().evaluate(node => getComputedStyle(node).display);
+  j.check('phone card is a compact row with category and read time', phoneSummary === 'none' && phoneActions === 'none' && await phoneCard.locator('.card-readtime').first().isVisible(), `${phoneSummary} ${phoneActions}`);
+  await j.shot('layout-phone-home');
+  await page.locator('#mobileSearchBtn').click();
+  j.check('phone search button opens the search pill', await page.evaluate(() => document.body.classList.contains('search-open')) && await page.locator('.search-pill').isVisible());
+  await page.locator('#mobileSearchBtn').click();
+  j.check('phone search button closes the search pill', !(await page.evaluate(() => document.body.classList.contains('search-open'))));
+  await page.locator('.fab').click();
+  await page.waitForSelector('#addModal:not(.hidden)');
+  j.check('phone floating Add opens the Add form', await page.locator('#addForm').isVisible());
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('#addModal')?.classList.contains('hidden'));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(j.url('/'), { waitUntil: 'networkidle' });
+  await page.waitForSelector('#videoGrid .card');
+  await page.waitForFunction(() => document.querySelectorAll('#categoryChips .category-chip').length > 5);
+  j.check('desktop header shows search, Add and the overflow menu', await visible('.search-pill') && await visible('.add-btn') && await visible('#headerMenu') && !(await visible('#mobileSearchBtn')) && !(await visible('#mobileMenuBtn')) && !(await visible('.fab')));
+  const chipDisplays = await page.locator('#categoryChips .category-chip').evaluateAll(nodes => nodes.slice(0, 6).map(node => getComputedStyle(node).display));
+  j.check('desktop category bar shows five chips and hides the sixth until More', await visible('#categoryExpand') && chipDisplays.slice(0, 5).every(display => display !== 'none') && chipDisplays[5] === 'none', chipDisplays.join(', '));
+  const desktopCard = page.locator('#videoGrid .card').first();
+  const desktopSummary = await desktopCard.locator('.card-summary').first().evaluate(node => getComputedStyle(node).display);
+  j.check('desktop card shows summary, read time and actions', desktopSummary !== 'none' && await desktopCard.locator('.card-readtime').first().isVisible() && await desktopCard.locator('.card-actions').first().isVisible(), desktopSummary);
+  await j.shot('layout-desktop-home');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(j.url(`/transcript.html?id=${newest.id}`), { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => document.querySelector('#title')?.textContent.trim());
+  const phoneTabsVisible = await page.locator('#mobileTabs').isVisible();
+  const phoneBottomVisible = await page.locator('#navBar').isVisible();
+  const summaryVisible = await page.locator('#mobileSummary').isVisible();
+  const contentVisible = await page.locator('#content').isVisible();
+  const tabState = await page.locator('#transcriptSide').getAttribute('data-tab');
+  j.check('phone video opens on the summary tab with the bottom bar', phoneTabsVisible && phoneBottomVisible && summaryVisible && !contentVisible && tabState === 'summary', JSON.stringify({ phoneTabsVisible, phoneBottomVisible, summaryVisible, contentVisible, tabState }));
+  const bottomText = (await page.locator('#navBar').textContent()).replace(/\s+/g, ' ');
+  j.check('phone bottom bar carries Prev, Chat on Claude and Next', bottomText.includes('Prev') && bottomText.includes('Chat on Claude') && bottomText.includes('Next') && await page.locator('#navBar .nav-prev').isVisible() && await page.locator('#navBar .nav-chat').isVisible() && await page.locator('#navBar .nav-next').isVisible(), bottomText);
+  await page.locator('.mobile-tab[data-tab="transcript"]').click();
+  await page.waitForFunction(() => document.querySelector('#transcriptSide')?.dataset.tab === 'transcript');
+  j.check('phone Transcript tab reveals the full transcript and hides the summary', await page.locator('#content').isVisible() && !(await page.locator('#mobileSummary').isVisible()));
+  await page.locator('#menuToggle').click();
+  const menuText = (await page.locator('#morePanel').textContent()).toLowerCase();
+  j.check('phone video menu exposes the More panel', await page.locator('#pageHeader').evaluate(node => node.classList.contains('menu-open')) && menuText.includes('read aloud') && menuText.includes('download md'), menuText.replace(/\s+/g, ' ').slice(0, 120));
+  await j.shot('layout-phone-video');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(j.url(`/transcript.html?id=${newest.id}`), { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => document.querySelector('#title')?.textContent.trim());
+  j.check('desktop video hides the bottom bar and menu toggle', await page.locator('#mobileTabs').isVisible() && !(await page.locator('#navBar').isVisible()) && !(await page.locator('#menuToggle').isVisible()));
+  j.check('desktop video top bar carries previous, next, Chat on Claude, Copy and More', await page.locator('#pageHeader .nav-prev').isVisible() && await page.locator('#pageHeader .nav-next').isVisible() && await page.locator('#pageHeader .btn-chat').isVisible() && await page.locator('#pageHeader button').filter({ hasText: /^Copy$/ }).first().isVisible() && await page.locator('#moreToggle').isVisible());
+  j.check('desktop video starts on the summary with the body one tab away', !(await page.locator('#content').isVisible()) && await page.locator('#mobileSummary').isVisible());
+  await page.locator('.mobile-tab[data-tab="transcript"]').click();
+  await page.waitForFunction(() => document.querySelector('#transcriptSide')?.dataset.tab === 'transcript');
+  j.check('desktop Transcript tab shows the full transcript', await page.locator('#content').isVisible() && !(await page.locator('#mobileSummary').isVisible()));
+  await j.shot('layout-desktop-video');
+}
+
 async function video(j) {
   const first = (await json(j, '/api/transcripts?limit=1'))[0];
   const content = await j.api(`/api/transcript/${first.id}/content`);
@@ -1679,6 +1740,7 @@ async function xTwitter(j) {
 export const journeys = {
   'access-gate': accessGate,
   home,
+  layout,
   'home-commands': homeCommands,
   'home-scroll': homeScroll,
   'home-clusters': homeClusters,

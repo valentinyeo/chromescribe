@@ -15,7 +15,7 @@ An article transcript stores its original link in the markdown `**Source:**` lin
 ## Sub-features
 
 - `source-redirect` answers 302 with the first complete http(s) `**Source:**` URL from the stored markdown.
-- `source-card` puts the redirect behind `Open original` in an article card's actions on `/`.
+- `source-card` puts the redirect behind `Open original` in an article card's actions on `/`, while YouTube, TikTok and X cards link directly to their platform URL.
 - `source-parse` accepts only a complete http(s) source line and rejects javascript, protocol-relative, file and malformed values.
 - `source-missing` returns 404 when the transcript, the stored body or a usable source line is missing.
 
@@ -42,7 +42,7 @@ Preconditions:
 
 - Do not follow redirects when asserting the route, or the browser or fetch lands on example.com.
 - The source line must stand on its own and start with `**Source:**`; a link inside a sentence is not used.
-- The video page reads the same markdown directly for its own `Open original`, so only the card uses the redirect.
+- The video page reads the same markdown directly for its own `Open original`, so only an article card uses the redirect; other card types link directly to their platform.
 - The card action is hidden below 641px; the video page More panel is the phone path. The journey reads the anchor's `href` at phone width and does not click it.
 - The local Worker runs with the API gate off; the redirect is same-origin, and the Access bypass is a production concern.
 - Delete the scratch transcript at the end so a rerun does not leave rows.

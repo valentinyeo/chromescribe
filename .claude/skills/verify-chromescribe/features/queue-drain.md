@@ -55,3 +55,4 @@ Preconditions:
 - Transcription and analysis reach the fake `env.AI` from `scripts/fake-ai-entry.mjs`. The handlers are real.
 - The failure branch needs a non-zero pipeline. `dashboard/test/queue-shell.test.mjs` covers its message cleanup.
 - TikTok must only drain from the Windows box. The journey never queues or drains a TikTok link.
+- Product gap: `queue.sh` hands `tiktok-short:` rows to `process.sh`, but `process.sh` only canonicalises `vm.tiktok.com` and `vt.tiktok.com` redirects, and the Worker does not recognise `www.tiktok.com/t/<code>` in `parseVideoUrl`, so a drained `/t/` row is stored as an article hash instead of `tiktok:<id>`.
