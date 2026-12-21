@@ -12,7 +12,7 @@ The home list remembers where the user was reading. Opening a transcript from a 
 ## Sub-features
 
 - `scroll-save-click` records `window.scrollY` when a user opens a card through its transcript link.
-- `scroll-save-keyboard` records `window.scrollY` when the selected card is opened with `Enter` or `j`/`k` navigation.
+- `scroll-save-keyboard` records `window.scrollY` when the selected card is opened with `Enter` after `j` or `k` selection.
 - `scroll-restore` restores the saved offset after the list renders again or returns through the back-forward cache.
 - `scroll-fresh` disables native scroll restoration with `history.scrollRestoration = "manual"` so a fresh visit starts at the top.
 
