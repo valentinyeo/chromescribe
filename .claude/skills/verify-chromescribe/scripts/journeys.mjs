@@ -752,6 +752,99 @@ async function cliChannels(j) {
   }
 }
 
+async function credentials(j) {
+  const dir = stub(j, 'credentials');
+  const bin = join(dir, 'bin');
+  const home = join(dir, 'home');
+  mkdirSync(home, { recursive: true });
+  const yeoLog = join(dir, 'yeo.log');
+  const curlLog = join(dir, 'curl.log');
+  const envFile = join(dir, '.env.chromescribe');
+  const missingEnvFile = join(dir, 'missing.env');
+  writeFileSync(envFile, 'export CF_ACCESS_CLIENT_ID="file-id"\nexport CF_ACCESS_CLIENT_SECRET="file-secret"\n');
+  writeStub(dir, 'yeo-key', `#!/usr/bin/env bash
+printf '%s|%s\\n' "$1" "$2" >> ${JSON.stringify(yeoLog)}
+if [ -n "\${YEO_FAIL:-}" ]; then
+  echo "private diagnostic" >&2
+  exit 7
+fi
+if [ "$2" = "CF_ACCESS_CLIENT_ID" ]; then printf 'vault-id\\n'; else printf 'vault-secret\\n'; fi
+`);
+  writeStub(dir, 'curl', `#!/usr/bin/env bash
+printf '%s\\n' "$*" >> ${JSON.stringify(curlLog)}
+exec ${JSON.stringify(REAL_CURL)} "$@"
+`);
+  const baseEnv = {
+    HOME: home,
+    PATH: bin + ':' + process.env.PATH,
+    CHROMESCRIBE_ENV_FILE: envFile,
+    CHROMESCRIBE_KEY_ITEM: 'Chromescribe Access',
+    YEO_LOG: yeoLog,
+  };
+  const readScript = ['--noprofile', '--norc', '-eu', '-c', '. "$1"; printf "%s|%s" "$CF_ACCESS_CLIENT_ID" "$CF_ACCESS_CLIENT_SECRET"', 'bash', join(ROOT, 'lib', 'cf_access.sh')];
+  const readPython = ['-c', 'from cf_access import load; print("|".join(load()))'];
+  const lines = path => (existsSync(path) ? readFileSync(path, 'utf8').trim().split('\n').filter(Boolean) : []);
+  const results = {};
+
+  writeFileSync(yeoLog, '');
+  const envScript = j.run('bash', readScript, { env: { ...baseEnv, CF_ACCESS_CLIENT_ID: 'env-id', CF_ACCESS_CLIENT_SECRET: 'env-secret' } });
+  j.check('scripts keep both environment values', envScript.code === 0 && envScript.stdout === 'env-id|env-secret' && lines(yeoLog).length === 0, `${envScript.code} ${envScript.stdout} ${envScript.stderr}`);
+  results.script_env = { code: envScript.code, stdout: envScript.stdout, yeo_calls: lines(yeoLog) };
+
+  writeFileSync(yeoLog, '');
+  const vaultScript = j.run('bash', readScript, { env: { ...baseEnv, CF_ACCESS_CLIENT_ID: 'env-id', CF_ACCESS_CLIENT_SECRET: '' } });
+  j.check('scripts fill only the missing key from the vault', vaultScript.code === 0 && vaultScript.stdout === 'env-id|vault-secret' && JSON.stringify(lines(yeoLog)) === JSON.stringify(['Chromescribe Access|CF_ACCESS_CLIENT_SECRET']), `${vaultScript.stdout} ${JSON.stringify(lines(yeoLog))}`);
+  results.script_vault = { code: vaultScript.code, stdout: vaultScript.stdout, yeo_calls: lines(yeoLog) };
+
+  writeFileSync(yeoLog, '');
+  const fileScript = j.run('bash', readScript, { env: { ...baseEnv, CF_ACCESS_CLIENT_ID: '', CF_ACCESS_CLIENT_SECRET: '', YEO_FAIL: '1' } });
+  j.check('scripts read the env file after a failing vault', fileScript.code === 0 && fileScript.stdout === 'file-id|file-secret' && !fileScript.stderr.includes('private diagnostic') && lines(yeoLog).length === 2, `${fileScript.stdout} ${fileScript.stderr} calls ${lines(yeoLog).length}`);
+  results.script_file = { code: fileScript.code, stdout: fileScript.stdout, yeo_calls: lines(yeoLog) };
+
+  writeFileSync(yeoLog, '');
+  const refusedScript = j.run('bash', readScript, { env: { ...baseEnv, CHROMESCRIBE_ENV_FILE: missingEnvFile, CF_ACCESS_CLIENT_ID: '', CF_ACCESS_CLIENT_SECRET: '', YEO_FAIL: '1' } });
+  j.check('scripts refuse missing keys without leaking vault output', refusedScript.code !== 0 && refusedScript.stderr.includes('CF_ACCESS_CLIENT_ID is required') && !refusedScript.stderr.includes('private diagnostic') && !refusedScript.stdout.includes('vault'), `${refusedScript.code} ${refusedScript.stderr.trim()}`);
+  results.script_refuse = { code: refusedScript.code, stderr: refusedScript.stderr.trim() };
+
+  writeFileSync(yeoLog, '');
+  const envPython = j.run('python3', readPython, { cwd: ROOT, env: { ...baseEnv, CF_ACCESS_CLIENT_ID: 'env-id', CF_ACCESS_CLIENT_SECRET: 'env-secret' } });
+  j.check('Python helper keeps both environment values', envPython.code === 0 && envPython.stdout.trim() === 'env-id|env-secret' && lines(yeoLog).length === 0, `${envPython.code} ${envPython.stdout.trim()} ${envPython.stderr.trim()}`);
+  results.python_env = { code: envPython.code, stdout: envPython.stdout.trim(), yeo_calls: lines(yeoLog) };
+
+  writeFileSync(yeoLog, '');
+  const filePython = j.run('python3', readPython, { cwd: ROOT, env: { ...baseEnv, CF_ACCESS_CLIENT_ID: '', CF_ACCESS_CLIENT_SECRET: '', YEO_FAIL: '1' } });
+  j.check('Python helper falls back to the env file', filePython.code === 0 && filePython.stdout.trim() === 'file-id|file-secret' && !filePython.stderr.includes('private diagnostic'), `${filePython.code} ${filePython.stdout.trim()} ${filePython.stderr.trim()}`);
+  results.python_file = { code: filePython.code, stdout: filePython.stdout.trim(), yeo_calls: lines(yeoLog) };
+
+  writeFileSync(yeoLog, '');
+  writeFileSync(curlLog, '');
+  const vaultCli = await cli(j, ['channels', '--json'], {
+    PATH: bin + ':' + process.env.PATH,
+    CHROMESCRIBE_YEO_KEY: join(bin, 'yeo-key'),
+    CF_ACCESS_CLIENT_ID: 'stale-id',
+    CF_ACCESS_CLIENT_SECRET: 'stale-secret',
+  });
+  const vaultHeaders = lines(curlLog).join(' ');
+  j.check('CLI vault reader replaces stale environment values', vaultCli.code === 0 && vaultHeaders.includes('CF-Access-Client-Id: vault-id') && vaultHeaders.includes('CF-Access-Client-Secret: vault-secret') && !vaultHeaders.includes('stale-id'), `${vaultCli.code} ${vaultHeaders}`);
+  results.cli_vault = { code: vaultCli.code, headers: vaultHeaders, yeo_calls: lines(yeoLog) };
+
+  writeFileSync(yeoLog, '');
+  writeFileSync(curlLog, '');
+  const envCli = await cli(j, ['channels', '--json'], {
+    PATH: bin + ':' + process.env.PATH,
+    CHROMESCRIBE_YEO_KEY: '',
+    CF_ACCESS_CLIENT_ID: 'env-id',
+    CF_ACCESS_CLIENT_SECRET: 'env-secret',
+  });
+  const envHeaders = lines(curlLog).join(' ');
+  j.check('CLI uses the environment when the vault reader is disabled', envCli.code === 0 && envHeaders.includes('CF-Access-Client-Id: env-id') && envHeaders.includes('CF-Access-Client-Secret: env-secret') && lines(yeoLog).length === 0, `${envCli.code} ${envHeaders}`);
+  results.cli_env = { code: envCli.code, headers: envHeaders, yeo_calls: lines(yeoLog) };
+
+  const proofFile = join(j.proofDir, 'credentials.json');
+  writeFileSync(proofFile, JSON.stringify(results, null, 2));
+  j.proof.push(proofFile);
+}
+
 function homeFor(dir) {
   const home = join(dir, 'home');
   mkdirSync(join(home, '.claude', 'skills', 'report-page'), { recursive: true });
@@ -968,6 +1061,74 @@ async function backfill(j) {
     j.proof.push(proofFile);
   } finally {
     if (id) await removeTranscript(j, id);
+  }
+}
+
+async function summaries(j) {
+  const title = `Journey summary ${STAMP}`;
+  const badTitle = `Journey bad summary ${STAMP}`;
+  let good = null;
+  let bad = null;
+  const rawArticle = async (name, markdown) => {
+    const created = await j.api('/api/transcribe', {
+      method: 'POST',
+      body: { url: `https://example.com/${encodeURIComponent(name)}-${STAMP}`, markdown_content: markdown },
+    });
+    j.check('scratch raw article is written', created.status === 201 && created.json?.data?.id > 0, `HTTP ${created.status} ${created.text.slice(0, 120)}`);
+    return created.json.data;
+  };
+  try {
+    await j.api(FAKE_AI_LOG, { method: 'DELETE' });
+    good = await rawArticle(title, rawMarkdown(title));
+    const before = await j.api(`/api/transcript/${good.id}/content`);
+    j.check('raw body carries no TL;DR before analysis', before.status === 200 && !/^## TL;DR$/m.test(before.text), `HTTP ${before.status} ${before.text.length} bytes`);
+    const page = await j.open(`/transcript.html?id=${good.id}`);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('#articleReader')).display !== 'none');
+    j.check('raw article shows the Summarize banner', await page.locator('.summarize-banner').isVisible() && (await page.textContent('.summarize-banner')).includes('Not summarized yet'), (await page.textContent('.summarize-banner')).trim().slice(0, 120));
+    j.check('raw article page reports No summary yet', (await page.textContent('#mobileSummary')).includes('No summary yet.'), (await page.textContent('#mobileSummary')).trim().slice(0, 100));
+    await j.shot('summary-before');
+
+    const analyzed = await j.api(`/api/transcripts/${good.id}/analyze`, { method: 'POST' });
+    j.check('analyze returns the summary and classification', analyzed.status === 200 && analyzed.json?.data?.summarized === true && analyzed.json?.data?.classified === true && analyzed.json?.data?.category === 'Journey Verification' && Array.isArray(analyzed.json?.data?.tags) && analyzed.json.data.tags.length > 0, `HTTP ${analyzed.status} ${analyzed.text.slice(0, 180)}`);
+    const content = await j.api(`/api/transcript/${good.id}/content`);
+    const headings = [...content.text.matchAll(/^## (.+)$/gm)].map(match => match[1].trim());
+    j.check('analyze writes the three summary sections in order', content.status === 200 && JSON.stringify(headings.slice(0, 3)) === JSON.stringify(['TL;DR', 'Summary', 'Talking Points']), headings.join(', '));
+    j.check('analyze preserves the source and full article body', content.text.includes('**Source:**') && content.text.includes('## Full Article') && content.text.includes('<details>'), `${content.text.length} bytes`);
+    const words = content.text.split(/\s+/).filter(word => word.length > 0).length;
+    const row = j.d1(`SELECT word_count, category, tags FROM transcripts WHERE id = ${Number(good.id)}`)[0];
+    j.check('analyze updates word count, category and tags in D1', row?.word_count === words && row?.category === 'Journey Verification' && JSON.parse(row?.tags || '[]').length > 0, JSON.stringify({ word_count: row?.word_count, expected: words, category: row?.category, tags: row?.tags }));
+    const calls = (await j.api(FAKE_AI_LOG)).json?.calls || [];
+    j.check('analyze calls Gemma once for summarization and once for classification', calls.length === 2 && calls.every(call => call.model === ANALYSIS_MODEL) && new Set(calls.map(call => call.task)).size === 2, JSON.stringify(calls));
+
+    const reclassified = await j.api(`/api/transcripts/${good.id}/classify`, { method: 'POST', body: { exclude_category: 'Journey Verification' } });
+    const rowAfter = j.d1(`SELECT category, tags FROM transcripts WHERE id = ${Number(good.id)}`)[0];
+    j.check('classify honors exclude_category and updates D1', reclassified.status === 200 && reclassified.json?.data?.classified === true && reclassified.json?.data?.category === 'Local Verification' && rowAfter?.category === 'Local Verification', `HTTP ${reclassified.status} ${rowAfter?.category}`);
+
+    const pageAfter = await j.open(`/transcript.html?id=${good.id}`);
+    await pageAfter.waitForFunction(() => getComputedStyle(document.querySelector('#articleReader')).display !== 'none');
+    j.check('summarized page renders the TL;DR and category', (await pageAfter.locator('#articleReader').textContent()).includes('local verification fake') && (await pageAfter.textContent('#videoTags')).includes('Local Verification'), (await pageAfter.textContent('#videoTags')).trim());
+    await j.shot('summary-after');
+
+    await j.api(FAKE_AI_LOG, { method: 'DELETE' });
+    const badBody = rawMarkdown(badTitle).replace('## Full Article\n\n', '## Full Article\n\n[[verify:bad-summary]] ');
+    bad = await rawArticle(badTitle, badBody);
+    const badBefore = await j.api(`/api/transcript/${bad.id}/content`);
+    const rejected = await j.api(`/api/transcripts/${bad.id}/analyze`, { method: 'POST' });
+    j.check('incomplete model output is rejected with 502', rejected.status === 502 && rejected.json?.success === false, `HTTP ${rejected.status} ${rejected.text.slice(0, 140)}`);
+    const badAfter = await j.api(`/api/transcript/${bad.id}/content`);
+    j.check('rejected summary leaves the stored body unchanged', badAfter.status === 200 && badAfter.text === badBefore.text && !/^## TL;DR$/m.test(badAfter.text), `${badAfter.text.length} bytes`);
+    const badCalls = (await j.api(FAKE_AI_LOG)).json?.calls || [];
+    j.check('a rejected summary is retried once before failing', badCalls.filter(call => call.model === ANALYSIS_MODEL).length === 2, JSON.stringify(badCalls));
+    const missing = await j.api('/api/transcripts/999999/analyze', { method: 'POST' });
+    j.check('analyze on an unknown transcript returns 404', missing.status === 404, `HTTP ${missing.status}`);
+
+    const proofFile = join(j.proofDir, 'summaries.json');
+    writeFileSync(proofFile, JSON.stringify({ good, bad, headings, word_count: words, calls, bad_calls: badCalls }, null, 2));
+    j.proof.push(proofFile);
+  } finally {
+    if (good?.id) await removeTranscript(j, good.id);
+    if (bad?.id) await removeTranscript(j, bad.id);
+    await j.api(FAKE_AI_LOG, { method: 'DELETE' }).catch(() => {});
   }
 }
 
@@ -1753,6 +1914,8 @@ export const journeys = {
   stats,
   settings,
   theme,
+  credentials,
+  summaries,
   'cli-query': cliQuery,
   'cli-channels': cliChannels,
   'cli-learn': cliLearn,

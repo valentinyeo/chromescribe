@@ -4,6 +4,7 @@ const TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const ANALYSIS_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const LOG_PATH = '/__verify/ai-calls';
 const SLOW_MARKER = '[[verify:slow-summary]]';
+const BAD_MARKER = '[[verify:bad-summary]]';
 const SLOW_MS = 3000;
 
 const calls = [];
@@ -77,6 +78,7 @@ const fakeAI = {
     if (transcription) return whisper(input);
     if (model === ANALYSIS_MODEL) {
       if (/Classify the content/.test(prompt)) return { response: classification(input) };
+      if (prompt.includes(BAD_MARKER)) return { response: '## TL;DR\nOnly a lead with no Summary or Talking Points.' };
       if (prompt.includes(SLOW_MARKER)) await new Promise(done => setTimeout(done, SLOW_MS));
       return { response: summary() };
     }
