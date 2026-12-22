@@ -17,7 +17,7 @@ This directory is the maintained source for proving user-facing ChromeScribe beh
 - Journeys start from the seeded state. A journey that needs extra rows creates them through the API or the repo stubs and removes them at the end.
 - Prefer stable handles: ids, `aria-label`, role and visible text. Never click coordinates.
 - A journey asserts user-visible end state and, where the feature writes data, the side effect through the API or a read-only D1 query.
-- Workers AI is faked locally by `scripts/fake-ai-entry.mjs`; live YouTube and TikTok downloads are faked too. Features that touch them say so in their Gotchas, and `SKILL.md` lists every step the local setup skips.
+- Workers AI and the outside Deepgram speech endpoint are faked locally by `scripts/fake-ai-entry.mjs`; live YouTube and TikTok downloads are faked too. Features that touch them say so in their Gotchas, and `SKILL.md` lists every step the local setup skips.
 - `--video` records a `.webm` of each browser journey beside its screenshots.
 
 ## Proof and reporting
@@ -39,7 +39,7 @@ Each feature file starts with YAML front matter carrying `name`, `journey` and a
 
 ## Features
 
-Coverage: 35 of 35 features mapped.
+Coverage: 36 of 36 features mapped.
 
 - [Home list, search and categories](./home.md) covers `/` and `/index.html`, search, category chips, channel filtering and card delete.
 - [Home keyboard shortcuts and command menu](./home-commands.md) covers the `?` shortcut list, the `Ctrl+K` command menu, card selection and single-key navigation on `/`.
@@ -47,12 +47,13 @@ Coverage: 35 of 35 features mapped.
 - [Home pinned category clusters](./home-clusters.md) covers the AI, Health, Russia and SEO cluster chips, their matching rules, filtering and keyboard cycling.
 - [Home paged list loading](./home-paging.md) covers `/api/transcripts` limit and offset paging, ETag caching, the first-page load, background fill, sentinel batches and search over the merged list.
 - [Phone and desktop layouts](./layout.md) covers the responsive header, list, video tabs and navigation on `/` and `/transcript.html`.
-- [Video page](./video.md) covers `/transcript.html?id=<id>`, summary and transcript tabs, neighbour navigation, More actions, the command menu, read aloud and the missing-id error.
+- [Video page](./video.md) covers `/transcript.html?id=<id>`, summary and transcript tabs, neighbour navigation, More actions, the command menu and the missing-id error.
+- [Read aloud](./read-aloud.md) covers `GET /api/speak/<id>`, Deepgram speech, R2 caching, byte ranges and the video page audio player.
 - [X (Twitter) posts and videos](./x-twitter.md) covers X video posts, X text posts or articles through FXTwitter, inline X playback and the article reader for X posts.
 - [Article original link](./article-source.md) covers `/api/transcripts/<id>/source` and the card `Open original` action.
 - [Article reader](./article-reader.md) covers the reader layout on `/transcript.html?id=<id>` for article transcripts, its summary, title, metadata and original link.
 - [Add video](./add-video.md) covers the home Add modal and the transcribe endpoint.
-- [Queue page](./queue.md) covers `/queue.html`, the four columns, Retry and Remove.
+- [Queue page](./queue.md) covers `/queue.html`, the four sections, Retry and Remove.
 - [Subscriptions page](./subscriptions.md) covers `/subscriptions.html`, filter, subscribe, pause, resume and remove.
 - [Reports and public report pages](./reports.md) covers `/reports.html` and the public `/reports/<id>` page.
 - [Stats page](./stats.md) covers `/stats.html` storage, media, transcript and category counts.

@@ -9,11 +9,11 @@ paths:
 
 # Queue page
 
-The queue page shows the share queue in four columns: In progress, Waiting, Failed and Done recently. A failed row offers Retry and Remove.
+The queue page shows the share queue in four sections: In progress, Waiting, Failed and Done recently. A failed row offers Retry and Remove.
 
 ## Sub-features
 
-- `queue-columns` lists In progress, Waiting, Failed and the last 30 Done recently rows.
+- `queue-sections` lists In progress, Waiting, Failed and the last 30 Done recently rows.
 - `queue-routing` marks each waiting row as running on the server or on the laptop.
 - `queue-retry` moves a failed row back to Waiting.
 - `queue-remove` deletes a failed row after a confirm.
@@ -33,16 +33,16 @@ Preconditions:
 - The seed contains mixed queue states.
 
 - **Create two rows.** Run `cs-verify journey queue`. The journey posts two YouTube links to `POST /api/queue`, then marks the second `failed` with reason `Journey failure reason` through `PUT /api/queue/<id>`.
-- **Columns render.** The journey opens `/queue.html` and compares `#count` with `GET /api/queue/all?limit=200`. The Waiting column shows the first link and the Failed column shows the reason.
+- **Sections render.** The journey opens `/queue.html` and compares `#count` with `GET /api/queue/all?limit=200`. The Waiting section shows the first link and the Failed section shows the reason.
 - **Routing label.** The waiting YouTube row carries `runs on the server`; a TikTok row would carry `runs on the laptop`.
 - **Retry writes.** The journey clicks the row's Retry button and waits for the link in `#pending`. `GET /api/queue/all` then reports `status: pending` for that row.
 - **Remove confirms.** The journey marks a third scratch row failed, clicks its `Remove` button, accepts the confirm dialog, and requires the row to leave `#failed` and `GET /api/queue/all`. Seeded rows are not touched.
-- **Proof.** `proof/queue/queue-phone.png` shows all four columns and `queue-after-retry.png` shows the row back in Waiting.
+- **Proof.** `proof/queue/queue-phone.png` shows all four sections and `queue-after-retry.png` shows the row back in Waiting.
 
 ## Gotchas
 
 - Retry has no confirm dialog; only Remove does. A dialog handler on Retry is harmless but misleading.
-- The Remove step reloads the page after marking the scratch row failed, so the Failed column is rendered before the click rather than waiting for the 15 second poll.
+- The Remove step reloads the page after marking the scratch row failed, so the Failed section is rendered before the click rather than waiting for the 15 second poll.
 - The page polls every 15 seconds. Wait for the rendered row, not a fixed sleep, or a poll may race the assertion.
 - Rows created by the journey are deleted at the end, so reruns stay stable. A failed seeded row is not touched.
 - A pending video id is unique. Posting the same link twice does not create a second pending row; the share journey covers that.
