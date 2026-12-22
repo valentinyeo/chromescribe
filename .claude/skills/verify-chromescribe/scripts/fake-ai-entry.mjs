@@ -3,11 +3,36 @@ import worker from '../../../../dashboard/src/index.ts';
 const TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const ANALYSIS_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const LOG_PATH = '/__verify/ai-calls';
+const DEEPGRAM_SPEECH = 'https://api.deepgram.com/v1/speak';
+const DEEPGRAM_LOG = '/__verify/deepgram-calls';
+const DEEPGRAM_AUDIO = 'SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYyLjMuMTAwAAAAAAAAAAAAAAD/4xjEAAAAA0gAAAAATEFNRTMuMTAxIChiZXRhIDMpVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/4xjEOwAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/4xjEdgAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=';
 const SLOW_MARKER = '[[verify:slow-summary]]';
 const BAD_MARKER = '[[verify:bad-summary]]';
 const SLOW_MS = 3000;
 
 const calls = [];
+const deepgramCalls = [];
+const nativeFetch = globalThis.fetch;
+const decodeAudio = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
+
+globalThis.fetch = async (input, init = {}) => {
+  const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input?.url || '';
+  if (!target.startsWith(DEEPGRAM_SPEECH)) return nativeFetch(input, init);
+  const url = new URL(target);
+  const headers = new Headers(init.headers || {});
+  const body = typeof init.body === 'string' ? init.body : '';
+  let text = '';
+  try { text = JSON.parse(body).text || ''; } catch {}
+  deepgramCalls.push({
+    sequence: deepgramCalls.length + 1,
+    model: url.searchParams.get('model') || '',
+    encoding: url.searchParams.get('encoding') || '',
+    method: init.method || 'GET',
+    text_length: text.length,
+    has_authorization: Boolean(headers.get('Authorization')),
+  });
+  return new Response(decodeAudio(DEEPGRAM_AUDIO), { status: 200, headers: { 'Content-Type': 'audio/mpeg' } });
+};
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -98,6 +123,14 @@ export default {
       }
       if (request.method !== 'GET') return json({ error: 'Use GET or DELETE' }, 405);
       return json({ calls });
+    }
+    if (url.pathname === DEEPGRAM_LOG) {
+      if (request.method === 'DELETE') {
+        deepgramCalls.length = 0;
+        return json({ cleared: true, calls: [] });
+      }
+      if (request.method !== 'GET') return json({ error: 'Use GET or DELETE' }, 405);
+      return json({ calls: deepgramCalls });
     }
     return worker.fetch(request, withFakeAI(env), ctx);
   },

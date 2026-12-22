@@ -24,7 +24,7 @@ const HELP = {
   tool: {
     usage: 'cs-verify <command> [options]',
     description:
-      'Drive the real ChromeScribe app locally and print one JSON object. Launches the real Worker with local D1 and R2, replaces only the Workers AI binding with a local fake, seeds a real-scale library, and runs scripted user journeys in headless Chromium or against the local API.',
+      'Drive the real ChromeScribe app locally and print one JSON object. Launches the real Worker with local D1 and R2, replaces only the Workers AI binding and the outside Deepgram speech endpoint with local fakes, seeds a real-scale library, and runs scripted user journeys in headless Chromium or against the local API.',
     commands: [
       { name: 'launch', summary: 'Start the local Worker, seeded and ready.' },
       { name: 'doctor', summary: 'Read-only readiness check of the running instance.' },
@@ -47,6 +47,7 @@ const HELP = {
       'Set CS_VERIFY_DIR and CS_VERIFY_PORT to run a second instance beside the first.',
       'The local config always drops the [ai] block and starts the Worker through scripts/fake-ai-entry.mjs, so no call can reach Workers AI or bill the account.',
       'The fake AI answers transcription, summarization and classification deterministically and logs every call at /__verify/ai-calls on the local instance.',
+      'The outside Deepgram speech endpoint returns deterministic MP3 bytes and logs calls at /__verify/deepgram-calls on the local instance.',
     ],
   },
   launch: {
@@ -68,7 +69,7 @@ const HELP = {
   },
   doctor: {
     usage: 'cs-verify doctor',
-    description: 'Read-only check that the instance is worth driving: recorded pid alive, ffmpeg on PATH, the Worker entry is the fake AI wrapper, no AI binding, the fake AI answers, API answering, home page 200, transcript body readable from R2, row counts, commit.',
+    description: 'Read-only check that the instance is worth driving: recorded pid alive, ffmpeg on PATH, the Worker entry is the fake AI wrapper, no AI binding, the fake AI and fake Deepgram answer, API answering, home page 200, transcript body readable from R2, row counts, commit.',
     options: [],
     output: 'ok plus a checks array; every failed check carries the command that fixes it.',
     examples: ['cs-verify doctor'],
@@ -498,6 +499,24 @@ function r2Store() {
   return { dbFile: join(dbDir, dbs[0]), blobDir };
 }
 
+function deleteR2Prefix(prefix) {
+  const store = r2Store();
+  if (!existsSync(store.dbFile)) return 0;
+  const db = new DatabaseSync(store.dbFile);
+  try {
+    const rows = db.prepare('SELECT key, blob_id FROM _mf_objects WHERE key LIKE ?').all(`${prefix}%`);
+    const remove = db.prepare('DELETE FROM _mf_objects WHERE key = ?');
+    for (const row of rows) {
+      remove.run(row.key);
+      const file = join(store.blobDir, row.blob_id);
+      if (existsSync(file)) rmSync(file, { force: true });
+    }
+    return rows.length;
+  } finally {
+    db.close();
+  }
+}
+
 function* allObjects(rows) {
   yield* pageObjects();
   yield { key: 'android/latest.json', body: JSON.stringify({ versionCode: 7, versionName: '1.5.1', apkUrl: 'https://chromescribe.yeoux.net/api/android/releases/7/app.apk' }), contentType: 'application/json; charset=utf-8' };
@@ -606,6 +625,7 @@ async function launch(args) {
     '--persist-to', join(RUN, 'state'),
     '--var', 'CHRO10_API_GATE:0',
     '--var', 'ENVIRONMENT:local',
+    '--var', 'DEEPGRAM_API_KEY:verify-deepgram-key',
   ], { cwd: DASHBOARD, detached: true, stdio: ['ignore', devLog, devLog], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
   child.unref();
   writeFileSync(join(RUN, 'dev.pid'), String(child.pid));
@@ -702,6 +722,16 @@ async function doctor() {
   }
   const fakeOk = fakeAI.status === 200 && Array.isArray(fakeAI.json?.calls);
   add('fake AI answers', fakeOk, fakeOk ? `${FAKE_AI_LOG} answers with ${fakeAI.json.calls.length} recorded call(s)` : `HTTP ${fakeAI.status || 'none'} on ${FAKE_AI_LOG}`, 'Run cs-verify cleanup then launch.');
+  let deepgram = { status: 0, json: null };
+  if (pid) {
+    try {
+      deepgram = await apiGet(base, '/__verify/deepgram-calls');
+    } catch (error) {
+      deepgram = { status: 0, json: null, text: error.message };
+    }
+  }
+  const deepgramOk = deepgram.status === 200 && Array.isArray(deepgram.json?.calls);
+  add('fake Deepgram answers', deepgramOk, deepgramOk ? `/__verify/deepgram-calls answers with ${deepgram.json.calls.length} recorded call(s)` : `HTTP ${deepgram.status || 'none'} on /__verify/deepgram-calls`, 'Run cs-verify cleanup then launch.');
   let list = { status: 0, json: null, text: '' };
   let home = { status: 0 };
   if (pid) {
@@ -1010,6 +1040,7 @@ async function runOneJourney({ feature, browser, record, journeys, base }) {
     },
     api,
     d1: d1Query,
+    r2DeletePrefix: deleteR2Prefix,
     run: (file, runArgs, runOptions = {}) => runCommand(file, runArgs, runOptions),
     sleep: milliseconds => new Promise(done => setTimeout(done, milliseconds)),
   };

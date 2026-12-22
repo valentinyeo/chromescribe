@@ -37,5 +37,5 @@ Preconditions:
 ## Gotchas
 
 - `GET /api/stats` lists the whole R2 bucket, so it is slower than the other endpoints on the real seed. Wait for the number, do not screenshot early.
-- The page is desktop-shaped; the journey screenshots at 390 by 844 and the table scrolls horizontally.
+- The page is desktop-shaped but has a compact phone layout; the journey screenshots at 390 by 844, where the R2 table fits inside the viewport.
 - A large media count is a failure of the no-media rule, not a display bug.

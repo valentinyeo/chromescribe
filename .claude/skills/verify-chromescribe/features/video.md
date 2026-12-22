@@ -17,7 +17,7 @@ The video page shows one transcript: media player or article reader, summary wit
 - `video-transcript` switches between Summary and Transcript on a phone.
 - `video-nav` moves to the previous or newer transcript and shows the position.
 - `video-actions` offers Copy and Chat on Claude in the header plus Open original, Download MD, Read aloud, Summarize, Retranscribe and Delete in the More panel.
-- `video-read-aloud` plays the spoken summary from `GET /api/speak/<id>`, cached in R2 and served with byte ranges.
+- `video-read-aloud` exposes the Read aloud control and `r` key for the spoken summary from `GET /api/speak/<id>`, cached in R2 and served with byte ranges. See [Read aloud](./read-aloud.md).
 - `video-timestamps` turns `[mm:ss]` markers in the transcript into seek links, and the Worker adds estimated markers to the model input when a video has a duration.
 - `video-commands` opens the `Ctrl+K` command menu and the `?` keyboard shortcuts dialog, and routes the single-key actions.
 - `video-ai` refreshes a transcript through `POST /api/transcripts/<id>/analyze`; the Worker also exposes `POST /api/transcripts/<id>/summarize` and `POST /api/transcripts/<id>/classify` for the backfill scripts.
@@ -53,6 +53,6 @@ Preconditions:
 - The route is `/transcript.html?id=<id>`, not `/transcript?id=<id>`; the short form returns 404.
 - Timestamp links are created only for a YouTube or TikTok embed. The player itself is external, so the journey proves the page state and offset, not playback on YouTube.
 - Article transcripts (`video_id` begins `article:`) move the summary into the reader column and hide the transcript side, so the journey picks a video row.
-- `Read aloud` needs the Deepgram speech API, which is not faked locally; this journey asserts the control is present and leaves the call alone. `Summarize` runs against the fake `env.AI`, and `process` and `summary-repair` prove that analyze path end to end, so this journey only checks the control.
+- `Read aloud` is answered locally by the fake Deepgram endpoint in `scripts/fake-ai-entry.mjs`; this journey asserts the control is present, and [Read aloud](./read-aloud.md) drives the route, cache, byte ranges and player end to end. `Summarize` runs against the fake `env.AI`, and `process` and `summary-repair` prove that analyze path end to end, so this journey only checks the control.
 - `DELETE /api/transcripts/<id>` and Retranscribe change data. The journey leaves them alone; delete is proven on the home page with a scratch row.
 - Product gap: the Delete confirmation reads `.title` even though the heading is `#title`, so it always names `this transcript`; Retranscribe hardcodes the Windows project directory and `localhost:7681`, so it cannot run from another machine.

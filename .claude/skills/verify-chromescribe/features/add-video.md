@@ -37,7 +37,7 @@ Preconditions:
 
 ## Gotchas
 
-- Only `env.AI` is faked, by `scripts/fake-ai-entry.mjs`, which the launch config uses as `main`. No request to our own API is intercepted any more.
+- Only `env.AI` and the outside Deepgram speech endpoint are faked, by `scripts/fake-ai-entry.mjs`, which the launch config uses as `main`. No request to our own API is intercepted.
 - Product gap: the Add form sends `srt_content` and `channel`, and `POST /api/transcribe` ignores both. A pasted transcript creates no row, the entered channel is dropped, and the page still shows `Added!` because the handler answers 200 with download instructions. The journey creates its row through the multipart audio branch of the same endpoint.
 - Product gap: those download instructions name `/api/upload`, which the Worker does not serve (404). The working audio upload is multipart `POST /api/transcribe`.
 - The audio upload carries no `url`, so the handler makes no noembed or TikTok oembed call and the journey needs no network.

@@ -23,15 +23,15 @@ Rules that do not change:
 - Never deploy. Deploys run from `master` through `.github/workflows/deploy.yml`.
 - Never call the live API with the service key, and never print a key.
 - The local config always drops the `[ai]` block and starts the Worker through `scripts/fake-ai-entry.mjs`. Never put the binding back to drive an AI route: Workers AI runs remote and bills.
-- Only `env.AI` is faked. The handler, D1, R2 and every page are the real ones, so a journey never intercepts our own routes.
+- Only `env.AI` and the outside Deepgram speech endpoint are faked. The handler, D1, R2 and every page are the real ones, so a journey never intercepts our own routes.
 
 ## Launch
 
 `$S/cs-verify launch [--port N] [--seed small|real]` from the repo root.
 
-It copies `dashboard/wrangler.toml` without the `[ai]` block into `$CS_VERIFY_DIR` (default `/tmp/cs-verify`), points `main` at `scripts/fake-ai-entry.mjs`, applies `dashboard/schema.sql` and the seed rows to a fresh local D1, writes every `dashboard/public/*.html` page and every transcript body to local R2, then starts `wrangler dev` on `127.0.0.1:8799` with `CHRO10_API_GATE=0`.
+It copies `dashboard/wrangler.toml` without the `[ai]` block into `$CS_VERIFY_DIR` (default `/tmp/cs-verify`), points `main` at `scripts/fake-ai-entry.mjs`, applies `dashboard/schema.sql` and the seed rows to a fresh local D1, writes every `dashboard/public/*.html` page and every transcript body to local R2, then starts `wrangler dev` on `127.0.0.1:8799` with `CHRO10_API_GATE=0` and a throwaway `DEEPGRAM_API_KEY`.
 
-`scripts/fake-ai-entry.mjs` imports the real Worker from `dashboard/src/index.ts` and adds one thing to `env`: an `AI` object whose `run(model, input, options)` answers deterministically and never touches the network. Whisper `@cf/openai/whisper-large-v3-turbo` returns `text` plus `segments`; `@cf/google/gemma-4-26b-a4b-it` returns a three-section `## TL;DR` / `## Summary` / `## Talking Points` markdown for the summary call and a JSON `{category, tags}` for the classification call. It logs every call as model, gateway task, input unit and input size, served at `GET /__verify/ai-calls` and cleared with `DELETE /__verify/ai-calls`.
+`scripts/fake-ai-entry.mjs` imports the real Worker from `dashboard/src/index.ts` and adds one thing to `env`: an `AI` object whose `run(model, input, options)` answers deterministically and never touches the network. Whisper `@cf/openai/whisper-large-v3-turbo` returns `text` plus `segments`; `@cf/google/gemma-4-26b-a4b-it` returns a three-section `## TL;DR` / `## Summary` / `## Talking Points` markdown for the summary call and a JSON `{category, tags}` for the classification call. It logs every call as model, gateway task, input unit and input size, served at `GET /__verify/ai-calls` and cleared with `DELETE /__verify/ai-calls`. The same wrapper answers the outside Deepgram speech endpoint with deterministic MP3 bytes, logs model, encoding, method, text length and authorization presence at `GET /__verify/deepgram-calls`, and clears with `DELETE /__verify/deepgram-calls`.
 
 Ready means `GET /api/transcripts` returns `"success":true` and one seeded transcript body reads back from R2. A full real seed takes a few seconds, not minutes.
 
@@ -42,7 +42,7 @@ Ready means `GET /api/transcripts` returns `"success":true` and one seeded trans
 
 ## Doctor
 
-`$S/cs-verify doctor` is read-only and takes a few seconds. It checks the recorded pid is alive, `ffmpeg` is on PATH, the local config has no `[ai]` block, the config's `main` is the fake AI entry, `GET /__verify/ai-calls` answers on the running instance, the API answers, the home page is 200, a transcript body reads back from R2, and prints the D1 counts and the commit. Every failed check carries the command that fixes it.
+`$S/cs-verify doctor` is read-only and takes a few seconds. It checks the recorded pid is alive, `ffmpeg` is on PATH, the local config has no `[ai]` block, the config's `main` is the fake AI entry, `GET /__verify/ai-calls` and `GET /__verify/deepgram-calls` answer on the running instance, the API answers, the home page is 200, a transcript body reads back from R2, and prints the D1 counts and the commit. Every failed check carries the command that fixes it.
 
 Run it before the first journey and whenever anything looks off.
 
@@ -72,13 +72,14 @@ node --test cli/test/*.test.mjs
 cd dashboard && node --test test/*.test.mjs
 ```
 
-AI routes (`/api/whisper`, `/api/transcribe` audio, `/api/transcripts/:id/analyze`, `/summarize`, `/classify`) run locally against the fake AI, so a journey can prove them through the real handler and the fake AI call log. `add-video` does exactly that. Remote inference, billing and model quality stay out of reach, which is what `dashboard/test/` covers.
+AI routes (`/api/whisper`, `/api/transcribe` audio, `/api/transcripts/:id/analyze`, `/summarize`, `/classify`) run locally against the fake AI, and `/api/speak` runs against the fake Deepgram endpoint, so a journey can prove them through the real handler and the fake call logs. `add-video` and `read-aloud` do exactly that. Remote inference, speech voices, billing and model quality stay out of reach, which is what `dashboard/test/` covers.
 
 ## Steps the local setup skips
 
 Production does each of these and the local instance does not. Each line names where the step is covered instead.
 
 - **Workers AI and AI Gateway.** Locally `scripts/fake-ai-entry.mjs` answers `env.AI`. The real handlers run against that fake. Model output, gateway tags and billing are seen only on the live site.
+- **Deepgram speech.** Locally `scripts/fake-ai-entry.mjs` answers the outside Deepgram speech endpoint with deterministic MP3 bytes. The real handlers run against that fake; real voices, pronunciation and billing are seen only on the live site.
 - **Access login and the API gate.** Launch sets `CHRO10_API_GATE=0`. The gate is covered by `dashboard/test/access-gate.test.mjs`, and every deploy runs `tools/live-check.mjs --require-login`, which fails unless the live API refuses calls without a login.
 - **Remote D1, R2 and the custom domain.** Locally they are wrangler's local stores on `127.0.0.1`. `tools/live-check.mjs` checks the live pages, the API and the public reports after every deploy.
 - **YouTube and TikTok downloads.** `yt-dlp` is faked. TikTok blocks datacenter IPs, so real downloads run only on the Windows box.
@@ -120,13 +121,13 @@ git status --short
 
 ## Helpers
 
-`scripts/cs-verify` is the whole harness: launch, doctor, journey, select, shot and cleanup. `scripts/journeys.mjs` holds one journey function per feature. `scripts/fake-ai-entry.mjs` is the only fake inside our own code: it swaps `env.AI` and leaves the Worker as it ships. There is no package.json and no build step; the tool finds global `wrangler` and `playwright` through `npm root -g`.
+`scripts/cs-verify` is the whole harness: launch, doctor, journey, select, shot and cleanup. `scripts/journeys.mjs` holds one journey function per feature. `scripts/fake-ai-entry.mjs` is the only fake inside our own code: it swaps `env.AI` and the outside Deepgram speech fetch and leaves the Worker as it ships. There is no package.json and no build step; the tool finds global `wrangler` and `playwright` through `npm root -g`.
 
 ## Features
 
-`features/README.md` indexes 35 mapped features, and each file carries its own `paths:` globs and `journey:` id:
+`features/README.md` indexes 36 mapped features, and each file carries its own `paths:` globs and `journey:` id:
 
-home and video pages, X (Twitter) posts and videos, the phone and desktop layouts, the home keyboard shortcuts and command menu, home list scroll restoration, home pinned category clusters, home paged list loading, the article original link, the article reader, add video, queue, subscriptions, reports and the public report page, stats, settings, the shared theme, access credentials, AI summaries and classification, the API login gate, the CLI query and channel commands, CLI learn and lens, `process.sh`, `queue.sh`, `monitor.sh`, adding a channel to `channels.txt` from the shell, summary repair, transcript backfill and category refine, backfilling a whole channel through `backfill_jimmyreilly.sh`, the extension, the phone share API, the Android app update API, and transcript updates through `PUT /api/transcripts/<id>` and `update_transcript.py`.
+home and video pages, read aloud, X (Twitter) posts and videos, the phone and desktop layouts, the home keyboard shortcuts and command menu, home list scroll restoration, home pinned category clusters, home paged list loading, the article original link, the article reader, add video, queue, subscriptions, reports and the public report page, stats, settings, the shared theme, access credentials, AI summaries and classification, the API login gate, the CLI query and channel commands, CLI learn and lens, `process.sh`, `queue.sh`, `monitor.sh`, adding a channel to `channels.txt` from the shell, summary repair, transcript backfill and category refine, backfilling a whole channel through `backfill_jimmyreilly.sh`, the extension, the phone share API, the Android app update API, and transcript updates through `PUT /api/transcripts/<id>` and `update_transcript.py`.
 
 `tools/feature-map.test.js` fails when a page route, a `dashboard/public/*.html` file, a literal `/api/` route, an API module, a shell pipeline, a `cli/chromescribe` subcommand or a `cli/README.md` command is missing from the map, when a feature file lacks front matter or the four H2 sections, or when the README index drifts.
 
@@ -135,7 +136,7 @@ home and video pages, X (Twitter) posts and videos, the phone and desktop layout
 - Master is protected: push a branch, open a PR with `Author model:` lines, and wait for the `pstack-verifier` verdict. It is the only required check. Never merge on FAIL.
 - No code comments in any file, YAML and shell included. `node tools/strip-comments.mjs .` removes them.
 - TikTok and live YouTube downloads do not work from a datacenter host. The shell journeys use stubs, and the real paths run on the Windows box.
-- `queue.sh`, `process.sh` and `monitor.sh` read the API base from `CHROMESCRIBE_API`, default the workers.dev host. Their journeys point it at the local instance and fake only outside systems: `yt-dlp`, Jina Reader, FXTwitter, YouTube oEmbed, the YouTube feed, the YouTube Shorts check and Workers AI. No journey intercepts our own API with `curl`; the wrappers answer only outside systems and pass local API URLs to the real `curl`.
+- `queue.sh`, `process.sh` and `monitor.sh` read the API base from `CHROMESCRIBE_API`, default the workers.dev host. Their journeys point it at the local instance and fake only outside systems: `yt-dlp`, Jina Reader, FXTwitter, YouTube oEmbed, the YouTube feed, the YouTube Shorts check, Workers AI and Deepgram speech. No journey intercepts our own API with `curl`; the wrappers answer only outside systems and pass local API URLs to the real `curl`.
 - A second instance needs its own `CS_VERIFY_DIR` and `CS_VERIFY_PORT`. Two runs sharing one state directory corrupt each other.
 - The real seed writes about 230 MB of transcript markdown into the state directory. `cleanup` removes it.
 

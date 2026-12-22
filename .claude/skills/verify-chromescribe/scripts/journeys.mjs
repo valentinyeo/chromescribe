@@ -1577,6 +1577,88 @@ async function androidUpdates(j) {
   j.proof.push(file);
 }
 
+const READ_ALOUD_LOG = '/__verify/deepgram-calls';
+
+async function readAloud(j) {
+  const title = `Journey read aloud ${STAMP}`;
+  const rawTitle = `Journey read aloud raw ${STAMP}`;
+  let good = null;
+  let raw = null;
+  try {
+    await j.api(READ_ALOUD_LOG, { method: 'DELETE' });
+    const created = await j.api('/api/transcribe', {
+      method: 'POST',
+      body: { url: `https://example.com/${encodeURIComponent(title)}-${STAMP}`, markdown_content: markdown(title) },
+    });
+    good = created.json?.data;
+    j.check('summarized scratch article is written through the API', created.status === 201 && good?.id > 0, `HTTP ${created.status}, id ${good?.id}`);
+    const rawCreated = await j.api('/api/transcribe', {
+      method: 'POST',
+      body: { url: `https://example.com/${encodeURIComponent(rawTitle)}-${STAMP}`, markdown_content: `## Full Article\n\nOnly the full article body remains here for ${rawTitle}.\n` },
+    });
+    raw = rawCreated.json?.data;
+    j.check('raw scratch article is written through the API', rawCreated.status === 201 && raw?.id > 0, `HTTP ${rawCreated.status}, id ${raw?.id}`);
+    const missing = await j.api('/api/speak/999999999');
+    j.check('speak for an unknown transcript returns 404', missing.status === 404, `HTTP ${missing.status} ${missing.text.slice(0, 100)}`);
+    const noSummary = await j.api(`/api/speak/${raw.id}`);
+    j.check('speak for a transcript with no summary text returns 422', noSummary.status === 422 && noSummary.text.includes('No summary text to read aloud'), `HTTP ${noSummary.status} ${noSummary.text.slice(0, 140)}`);
+
+    const full = await fetch(j.base + `/api/speak/${good.id}`, { signal: AbortSignal.timeout(30000) });
+    const bytes = new Uint8Array(await full.arrayBuffer());
+    const calls1 = (await j.api(READ_ALOUD_LOG)).json?.calls || [];
+    j.check('speak returns audio/mpeg with range support and immutable cache', full.status === 200 && (full.headers.get('content-type') || '').startsWith('audio/mpeg') && full.headers.get('accept-ranges') === 'bytes' && /immutable/.test(full.headers.get('cache-control') || '') && bytes.length > 0 && Number(full.headers.get('content-length')) === bytes.length, `${full.status} ${full.headers.get('content-type')} ${bytes.length} bytes`);
+    j.check('speak asks Deepgram once for the spoken summary with authorization', calls1.length === 1 && calls1[0].model === 'aura-2-thalia-en' && calls1[0].encoding === 'mp3' && calls1[0].method === 'POST' && calls1[0].text_length > 0 && calls1[0].has_authorization === true, JSON.stringify(calls1));
+    const replay = await fetch(j.base + `/api/speak/${good.id}`, { signal: AbortSignal.timeout(30000) });
+    const replayBytes = new Uint8Array(await replay.arrayBuffer());
+    const calls2 = (await j.api(READ_ALOUD_LOG)).json?.calls || [];
+    j.check('replaying speak uses the R2 cache and not Deepgram', replay.status === 200 && replayBytes.length === bytes.length && replayBytes.every((value, index) => value === bytes[index]) && calls2.length === 1, `${replay.status} ${replayBytes.length} bytes, ${calls2.length} Deepgram call(s)`);
+    const part = await fetch(j.base + `/api/speak/${good.id}`, { headers: { Range: 'bytes=0-15' }, signal: AbortSignal.timeout(30000) });
+    const partBytes = new Uint8Array(await part.arrayBuffer());
+    j.check('speak honours byte ranges for the audio player', part.status === 206 && part.headers.get('content-range') === `bytes 0-15/${bytes.length}` && part.headers.get('content-length') === '16' && partBytes.length === 16 && partBytes.every((value, index) => value === bytes[index]), `${part.status} ${part.headers.get('content-range')}`);
+    const beyond = await fetch(j.base + `/api/speak/${good.id}`, { headers: { Range: `bytes=${bytes.length}-` }, signal: AbortSignal.timeout(30000) });
+    j.check('speak rejects an unsatisfiable range with 416', beyond.status === 416 && beyond.headers.get('content-range') === `bytes */${bytes.length}`, `${beyond.status} ${beyond.headers.get('content-range')}`);
+    const calls3 = (await j.api(READ_ALOUD_LOG)).json?.calls || [];
+    j.check('range requests stay on the cached audio', calls3.length === 1, `${calls3.length} Deepgram call(s)`);
+
+    const updatedTitle = `Journey read aloud updated ${STAMP}`;
+    const updatedMarkdown = markdown(updatedTitle, 'Updated summary text for the spoken audio.');
+    const updated = await j.api(`/api/transcripts/${good.id}`, { method: 'PUT', body: { markdown_content: updatedMarkdown, title: updatedTitle } });
+    j.check('the summary update succeeds before the cache invalidation check', updated.status === 200 && updated.json?.data?.updated === true, `HTTP ${updated.status}`);
+    const changed = await fetch(j.base + `/api/speak/${good.id}`, { signal: AbortSignal.timeout(30000) });
+    await changed.arrayBuffer();
+    const calls4 = (await j.api(READ_ALOUD_LOG)).json?.calls || [];
+    j.check('a changed summary invalidates the spoken audio cache', changed.status === 200 && calls4.length === 2, `${changed.status}, ${calls4.length} Deepgram call(s)`);
+
+    const page = await j.open(`/transcript.html?id=${good.id}`);
+    await page.waitForFunction(() => document.querySelector('#title')?.textContent.trim());
+    const beforeCalls = j.apiCalls.filter(call => call.includes('/api/speak/')).length;
+    j.check('opening a transcript does not generate speech in the background', beforeCalls === 0, j.apiCalls.join(', '));
+    await page.locator('#menuToggle').click();
+    const button = page.locator('#readAloudBtn');
+    j.check('the video More panel offers Read aloud', await button.isVisible(), 'Read aloud button visible');
+    const responsePromise = page.waitForResponse(response => response.url().includes(`/api/speak/${good.id}`) && response.request().method() === 'GET');
+    await button.click();
+    const response = await responsePromise;
+    j.check('choosing Read aloud requests the spoken summary from the Worker', [200, 206].includes(response.status()), `HTTP ${response.status()} ${response.url()}`);
+    await page.waitForSelector('#readAloudPlayer audio', { state: 'attached' });
+    const audio = await page.locator('#readAloudPlayer audio').first().evaluate(node => ({ controls: node.controls, src: new URL(node.src).pathname }));
+    j.check('the player is an audio control bound to the speak route', audio.controls === true && audio.src === `/api/speak/${good.id}`, JSON.stringify(audio));
+    j.check('the browser request reached the speak route through the page', j.apiCalls.some(call => /\/api\/speak\//.test(call) && /^20[06] /.test(call)), j.apiCalls.join(', '));
+    await j.shot('read-aloud-player');
+    const background = j.run('node', ['--test', 'dashboard/test/monitor-no-paid-speech.test.mjs'], { cwd: ROOT, timeout: 120000 });
+    j.check('background scripts never generate paid speech', background.code === 0 && /# fail 0/.test(background.stdout), background.stdout.trim().split('\n').slice(-6).join(' | ') || background.stderr.trim().slice(0, 200));
+    const proofFile = join(j.proofDir, 'read-aloud.json');
+    writeFileSync(proofFile, JSON.stringify({ id: good.id, bytes: bytes.length, calls: calls4, range: part.status, unsatisfiable: beyond.status, page_response: response.status() }, null, 2));
+    j.proof.push(proofFile);
+  } finally {
+    if (good?.id) await removeTranscript(j, good.id);
+    if (raw?.id) await removeTranscript(j, raw.id);
+    if (good?.id) j.r2DeletePrefix(`tts/${good.id}-`);
+    if (raw?.id) j.r2DeletePrefix(`tts/${raw.id}-`);
+    await j.api(READ_ALOUD_LOG, { method: 'DELETE' }).catch(() => {});
+  }
+}
+
 async function homeCommands(j) {
   const page = await j.open('/');
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -1933,5 +2015,6 @@ export const journeys = {
   'article-reader': articleReader,
   'x-twitter': xTwitter,
   'android-updates': androidUpdates,
+  'read-aloud': readAloud,
   'update-transcript': updateTranscript,
 };
