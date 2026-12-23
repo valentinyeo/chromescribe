@@ -411,6 +411,11 @@ async function video(j) {
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('#cmdk')?.open);
   j.check('Escape closes the command menu', true, 'cmdk closed');
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.type('?');
+  await page.waitForFunction(() => document.querySelector('#shortcuts')?.open);
+  j.check('? opens the shortcut dialog on the video page', (await page.textContent('#shortcuts')).includes('Read aloud'), 'shortcut dialog open');
+  await page.locator('#shortcuts .shortcuts-close').click();
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(j.url(`/transcript.html?id=${first.id}`), { waitUntil: 'networkidle' });
@@ -795,6 +800,11 @@ exec ${JSON.stringify(REAL_CURL)} "$@"
   const vaultScript = j.run('bash', readScript, { env: { ...baseEnv, CF_ACCESS_CLIENT_ID: 'env-id', CF_ACCESS_CLIENT_SECRET: '' } });
   j.check('scripts fill only the missing key from the vault', vaultScript.code === 0 && vaultScript.stdout === 'env-id|vault-secret' && JSON.stringify(lines(yeoLog)) === JSON.stringify(['Chromescribe Access|CF_ACCESS_CLIENT_SECRET']), `${vaultScript.stdout} ${JSON.stringify(lines(yeoLog))}`);
   results.script_vault = { code: vaultScript.code, stdout: vaultScript.stdout, yeo_calls: lines(yeoLog) };
+
+  writeFileSync(yeoLog, '');
+  const customItemScript = j.run('bash', readScript, { env: { ...baseEnv, CHROMESCRIBE_KEY_ITEM: 'Custom Access Item', CF_ACCESS_CLIENT_ID: 'env-id', CF_ACCESS_CLIENT_SECRET: '' } });
+  j.check('scripts pass a custom vault item name', customItemScript.code === 0 && customItemScript.stdout === 'env-id|vault-secret' && JSON.stringify(lines(yeoLog)) === JSON.stringify(['Custom Access Item|CF_ACCESS_CLIENT_SECRET']), `${customItemScript.stdout} ${JSON.stringify(lines(yeoLog))}`);
+  results.script_vault_custom_item = { code: customItemScript.code, stdout: customItemScript.stdout, yeo_calls: lines(yeoLog) };
 
   writeFileSync(yeoLog, '');
   const fileScript = j.run('bash', readScript, { env: { ...baseEnv, CF_ACCESS_CLIENT_ID: '', CF_ACCESS_CLIENT_SECRET: '', YEO_FAIL: '1' } });

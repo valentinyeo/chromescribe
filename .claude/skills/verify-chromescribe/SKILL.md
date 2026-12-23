@@ -23,7 +23,7 @@ Rules that do not change:
 - Never deploy. Deploys run from `master` through `.github/workflows/deploy.yml`.
 - Never call the live API with the service key, and never print a key.
 - The local config always drops the `[ai]` block and starts the Worker through `scripts/fake-ai-entry.mjs`. Never put the binding back to drive an AI route: Workers AI runs remote and bills.
-- Only `env.AI` and the outside Deepgram speech endpoint are faked. The handler, D1, R2 and every page are the real ones, so a journey never intercepts our own routes.
+- In the running Worker only `env.AI` and the outside Deepgram speech endpoint are faked. The handler, D1, R2 and every page are the real ones. The `extension` journey stubs `fetch` in its Node VM and the `monitor` force run stubs `curl` for its API calls; both feature files say so.
 
 ## Launch
 
@@ -85,7 +85,8 @@ Production does each of these and the local instance does not. Each line names w
 - **YouTube and TikTok downloads.** `yt-dlp` is faked. TikTok blocks datacenter IPs, so real downloads run only on the Windows box.
 - **ffmpeg chunking for audio over 500 KB.** The fake download is 10 seconds of audio, so only the direct upload runs. The chunked path and `/api/whisper` chunk uploads are not driven by any journey.
 - **Jina Reader, FXTwitter and YouTube oEmbed.** The `curl` wrapper answers these outside hosts and passes every other URL to the real `curl`.
-- **VPSManager terminal.** The `extension` journey stubs the `chrome` API because the terminal at `localhost:7681` is not started.
+- **Monitor `--force` API stubs.** The `monitor` journey's force runs replace `curl` with canned transcribe, analyze and Telegram responses, so they prove the script flow, not the local API. The polling run in the same journey drives the real local Worker through `/api/channels`, `/api/transcribe` and `/api/transcripts/<id>/analyze`; `queue-drain` covers the real `--force` hand-off.
+- **VPSManager terminal and extension dashboard list.** The `extension` journey stubs the `chrome` API because the terminal at `localhost:7681` is not started, and stubs `fetch` for the dashboard list when it evaluates `background.js`.
 - **Codex through `hax`.** `cli-learn` and `cli-lens` fake `hax` and `yt-dlp`, so they prove the CLI plumbing, not the learning output.
 - **Telegram.** Notifications are off by default (`CHROMESCRIBE_TELEGRAM`). The `monitor` journey checks both the default no-send and the enabled send, and the pipeline `curl` wrapper answers Telegram if one is sent.
 - **Windows TikTok drain task.** The `phone-share` journey queues full and short TikTok links through the API but no journey drains them; draining runs only on the Windows box.
@@ -136,7 +137,7 @@ home and video pages, read aloud, X (Twitter) posts and videos, the phone and de
 - Master is protected: push a branch, open a PR with `Author model:` lines, and wait for the `pstack-verifier` verdict. It is the only required check. Never merge on FAIL.
 - No code comments in any file, YAML and shell included. `node tools/strip-comments.mjs .` removes them.
 - TikTok and live YouTube downloads do not work from a datacenter host. The shell journeys use stubs, and the real paths run on the Windows box.
-- `queue.sh`, `process.sh` and `monitor.sh` read the API base from `CHROMESCRIBE_API`, default the workers.dev host. Their journeys point it at the local instance and fake only outside systems: `yt-dlp`, Jina Reader, FXTwitter, YouTube oEmbed, the YouTube feed, the YouTube Shorts check, Workers AI and Deepgram speech. No journey intercepts our own API with `curl`; the wrappers answer only outside systems and pass local API URLs to the real `curl`.
+- `queue.sh`, `process.sh` and `monitor.sh` read the API base from `CHROMESCRIBE_API`, default the workers.dev host. The `queue-drain`, `process` and monitor polling runs point it at the local instance and pass local API URLs to the real `curl`, stubbing only outside systems: `yt-dlp`, Jina Reader, FXTwitter, YouTube oEmbed, the YouTube feed, the YouTube Shorts check, Workers AI and Deepgram speech. The monitor `--force` runs stub `curl` for their API calls, as [monitor](./features/monitor.md) says.
 - A second instance needs its own `CS_VERIFY_DIR` and `CS_VERIFY_PORT`. Two runs sharing one state directory corrupt each other.
 - The real seed writes about 230 MB of transcript markdown into the state directory. `cleanup` removes it.
 
