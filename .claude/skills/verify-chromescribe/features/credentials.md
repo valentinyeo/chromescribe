@@ -29,7 +29,7 @@ The CLI and the shell and Python helpers authenticate to the Cloudflare Access-p
 - `creds-vault` uses `yeo-key "<item>" CF_ACCESS_CLIENT_ID|CF_ACCESS_CLIENT_SECRET` for missing keys; the item defaults to `Chromescribe Access` and `CHROMESCRIBE_KEY_ITEM` overrides it.
 - `creds-file` reads `.env.chromescribe` or `CHROMESCRIBE_ENV_FILE` only after environment and vault, filling only keys still missing.
 - `creds-cli` lets the `chromescribe` CLI run `CHROMESCRIBE_YEO_KEY` (default `yeo-key`, empty disables the vault reader) and replaces both environment values only when the vault returns both.
-- `creds-refuse` exits non-zero before any request when a key is missing, names the key and its sources, and never prints a secret or vault diagnostic.
+- `creds-refuse` makes the bash and Python helpers exit non-zero before any request when a key is missing, names the key and its sources, and never prints a secret or vault diagnostic.
 
 ## How to get to it (user POV)
 
@@ -58,7 +58,7 @@ Preconditions:
 ## Gotchas
 
 - The CLI order differs from the scripts: `cli/chromescribe` calls `CHROMESCRIBE_YEO_KEY` first and replaces both environment values only when the vault returns both, while `lib/cf_access.sh` and `cf_access.py` keep environment values and fill only missing keys from the vault.
-- The CLI never reads `.env.chromescribe`; `cli/README.md` states its credentials come from the environment or the vault reader.
+- The CLI never reads `.env.chromescribe` and does not pre-check for missing keys; `cli/README.md` documents only the environment variables and says credentials never come from files.
 - `CHROMESCRIBE_YEO_KEY=` disables the CLI vault lookup. The local journeys set it empty so no real 1Password call can run.
 - `lib/cf_access.sh` sources the env file with shell syntax, so values may use `export KEY="value"`; `cf_access.py` parses lines and supports `export`, quotes and comments.
 - The local launch runs with `CHRO10_API_GATE=0`, so the journeys prove which credentials are sent, not a live login or vault item. Never use real service keys here.

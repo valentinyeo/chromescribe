@@ -22,7 +22,7 @@ This directory is the maintained source for proving user-facing ChromeScribe beh
 
 ## Proof and reporting
 
-- Each journey writes screenshots under `proof/<feature>/` and prints one JSON object with every check, its pass state and its detail.
+- Browser journeys write screenshots under `proof/<feature>/`; every journey prints one JSON object with every check, its pass state and its detail.
 - Capture the action and the resulting state, not only the final screen.
 - A failed check must name the unmet precondition and the command that attempted it.
 - Never report a skipped path as verified through a different one.

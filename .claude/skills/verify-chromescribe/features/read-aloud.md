@@ -49,7 +49,7 @@ Preconditions:
 
 - Deepgram is faked only in the local wrapper: each chunk returns the same tiny valid MP3 and the log records metadata without the token. Real voices, pronunciation and billing are seen only on the live site.
 - The spoken text is the summary only; the full transcript or article body is cut off at the `## Full Transcript` or `## Full Article` heading and metadata, heading markers, links and timestamp markers are stripped. An H1 title remains as spoken text, so a raw transcript that still carries its title returns 200 and speaks the title rather than 422.
-- The cache key hashes the spoken summary text. Changing only the title, source or date does not change the key, while changing summary words does; old `tts/<id>-<hash>.mp3` objects stay in R2 when a new key is written.
+- The cache key hashes the spoken summary text. Changing only the source or date does not change the key, while changing the H1 title or summary words does, because the title stays in the spoken text; old `tts/<id>-<hash>.mp3` objects stay in R2 when a new key is written.
 - Unsatisfiable ranges answer 416, not 200; a request without a `Range` header returns the whole MP3.
 - At phone width the `Read aloud` control lives behind `#menuToggle`; the audio element is created lazily on first use and its button toggles Stop while playing.
 - A transcript whose stored body has no text before the Full section returns 422; run Summarize first to create the spoken summary. A raw transcript with an H1 title still speaks that title.

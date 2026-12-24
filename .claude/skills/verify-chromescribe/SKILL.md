@@ -51,7 +51,7 @@ Run it before the first journey and whenever anything looks off.
 `$S/cs-verify journey <feature|all> [--video]` runs the scripted journeys declared by the feature files. Journeys run one at a time against the one instance.
 
 - Browser journeys open the real pages in headless Chromium at 390 by 844, or 1280 by 800 where the layout differs.
-- CLI and shell journeys run the real `cli/chromescribe`, `process.sh`, `queue.sh`, `monitor.sh` or extension popup with the repo's existing stubs.
+- CLI and shell journeys run the real `cli/chromescribe`, `process.sh`, `queue.sh`, `monitor.sh` or extension service worker with the repo's existing stubs.
 - Each journey asserts user-visible end state plus the side effect where the feature writes data: the API response, a read-only D1 row, a file on disk.
 - `--video` records a `.webm` of each browser journey.
 - A failed journey still lets the rest run, so one command reports every failure.
