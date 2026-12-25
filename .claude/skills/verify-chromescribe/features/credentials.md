@@ -26,7 +26,7 @@ The CLI and the shell and Python helpers authenticate to the Cloudflare Access-p
 ## Sub-features
 
 - `creds-env` keeps both environment values when present, with no vault or file lookup.
-- `creds-vault` uses `yeo-key "<item>" CF_ACCESS_CLIENT_ID|CF_ACCESS_CLIENT_SECRET` for missing keys; the item defaults to `Chromescribe Access` and `CHROMESCRIBE_KEY_ITEM` overrides it.
+- `creds-vault` uses `yeo-key "<item>" CF_ACCESS_CLIENT_ID|CF_ACCESS_CLIENT_SECRET` for missing keys in `lib/cf_access.sh` and `cf_access.py`; the item defaults to `Chromescribe Access` and `CHROMESCRIBE_KEY_ITEM` overrides it there. The CLI always reads the fixed `Chromescribe Access` item.
 - `creds-file` reads `.env.chromescribe` or `CHROMESCRIBE_ENV_FILE` only after environment and vault, filling only keys still missing.
 - `creds-cli` lets the `chromescribe` CLI run `CHROMESCRIBE_YEO_KEY` (default `yeo-key`, empty disables the vault reader) and replaces both environment values only when the vault returns both.
 - `creds-refuse` makes the bash and Python helpers exit non-zero before any request when a key is missing, names the key and its sources, and never prints a secret or vault diagnostic.
@@ -34,7 +34,7 @@ The CLI and the shell and Python helpers authenticate to the Cloudflare Access-p
 ## How to get to it (user POV)
 
 - Export `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` when running `cli/chromescribe`, `process.sh`, `queue.sh`, `monitor.sh`, the backfill scripts, `update_transcript.py` or `upload_article.py`.
-- Put the two keys in the 1Password item `Chromescribe Access` read by `yeo-key`, or point `CHROMESCRIBE_KEY_ITEM` at another item.
+- Put the two keys in the 1Password item `Chromescribe Access` read by `yeo-key`, or point `CHROMESCRIBE_KEY_ITEM` at another item for the scripts.
 - Copy `.env.chromescribe.example` to the gitignored `.env.chromescribe` as the last-resort file for scripts.
 - Set `CHROMESCRIBE_YEO_KEY=` to make the CLI use the environment instead of the vault reader.
 
@@ -58,7 +58,7 @@ Preconditions:
 ## Gotchas
 
 - The CLI order differs from the scripts: `cli/chromescribe` calls `CHROMESCRIBE_YEO_KEY` first and replaces both environment values only when the vault returns both, while `lib/cf_access.sh` and `cf_access.py` keep environment values and fill only missing keys from the vault.
-- The CLI never reads `.env.chromescribe` and does not pre-check for missing keys; `cli/README.md` documents only the environment variables and says credentials never come from files.
+- The CLI never reads `.env.chromescribe`, does not pre-check for missing keys, and ignores `CHROMESCRIBE_KEY_ITEM`; `cli/README.md` documents only the environment variables and says credentials never come from files.
 - `CHROMESCRIBE_YEO_KEY=` disables the CLI vault lookup. The local journeys set it empty so no real 1Password call can run.
 - `lib/cf_access.sh` sources the env file with shell syntax, so values may use `export KEY="value"`; `cf_access.py` parses lines and supports `export`, quotes and comments.
 - The local launch runs with `CHRO10_API_GATE=0`, so the journeys prove which credentials are sent, not a live login or vault item. Never use real service keys here.

@@ -47,6 +47,7 @@ Preconditions:
 
 - `process.sh` asks FXTwitter with Python `urllib` before choosing the video path, so the live X video download is not driven by the local pipeline journey; the journey proves the Worker routing and inline player, and `fxtwitter_article.py --status-id` proves the status parser.
 - Product gap: the multipart audio branch of `POST /api/transcribe` derives the channel as `YouTube` for every parsed upload except TikTok, so an X video sent through `process.sh` is stored with channel `YouTube` unless noembed returns an author; only the JSON markdown path labels the channel `X`.
+- Product gap: `/api/thumb/<videoId>` only has a TikTok lookup and treats every other id as a YouTube id, so an X video card requests `img.youtube.com/vi/x:<status>/mqdefault.jpg` and never gets a thumbnail.
 - X text posts arrive with `**Type:** Article` and are converted from an X status to an `article:<hash>` row by `POST /api/transcribe`; only markdown carrying `**Type:** Video` keeps the `x:<status id>` id.
 - The transcript page plays X videos through `platform.twitter.com/embed/Tweet.html`; the embed has no seek message API, so transcript timestamps are not turned into seek links for X.
 - TikTok blocks datacenter downloads and X's metadata is outside the local Worker; the journey posts markdown through the real API instead of downloading from X.

@@ -15,7 +15,7 @@ paths:
 ## Sub-features
 
 - `monitor-channels` reads active channels from `GET /api/channels?active=1`, falling back to `channels.txt`.
-- `monitor-force` processes one given video with `--force <video_id> [title]`.
+- `monitor-force` processes one given video with `--force <video_id> [title]`, or a TikTok video URL with `--force https://www.tiktok.com/@<handle>/video/<id>`.
 - `monitor-youtube` reads each channel's feed and skips Shorts and processed ids.
 - `monitor-tiktok` seeds a TikTok backlog on first run when the listing has at least ten videos, and processes at most five new videos per run.
 - `monitor-transcribe` uploads audio or combined chunks and analyzes the result.
@@ -27,6 +27,7 @@ paths:
 
 - A cron job runs `bash monitor.sh` every few hours.
 - Run `bash monitor.sh --force <video_id> "<title>"` to transcribe one video by hand.
+- Run `bash monitor.sh --force https://www.tiktok.com/@<handle>/video/<id>` to transcribe one TikTok video by hand.
 
 ## Driving it with cs-verify
 
@@ -51,4 +52,5 @@ Preconditions:
 - `--force` does not skip already processed ids; it is the manual path.
 - Telegram stays off unless the environment sets `CHROMESCRIBE_TELEGRAM=1`. Both the default and enabled branches are driven with the curl stub.
 - Real transcription needs Workers AI and live downloads. The stubs answer both, and the real HTTP handling is covered by the dashboard tests.
+- The journey does not drive `--force` with a TikTok URL because TikTok blocks datacenter IPs; the source parses the handle and video id and calls the TikTok transcription path.
 - Product gap: the multipart upload already summarizes and classifies through `/api/transcribe`, then `monitor.sh` calls `/api/transcripts/<id>/analyze` again for the same transcript, duplicating the model calls.
