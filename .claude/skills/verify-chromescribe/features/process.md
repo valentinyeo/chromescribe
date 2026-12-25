@@ -55,3 +55,4 @@ Preconditions:
 - The chunked path only runs for audio over 500 KB. The fake audio is 10 seconds of 64k AAC, so the small-upload path is what runs.
 - Jina Reader, FXTwitter and YouTube oEmbed are the only faked network calls. `r.jina.ai` in particular is a real paid service.
 - Product gap: the small-audio multipart branch of `/api/transcribe` already summarizes and classifies the new transcript, then `process.sh` calls `/api/transcripts/<id>/analyze` again, paying for a second summarize and classify pass.
+- Product gap: `upload_article.py` prints an `HTTPError` but exits 0, like `update_transcript.py`; `process.sh` still stops when the error response carries no transcript id.
