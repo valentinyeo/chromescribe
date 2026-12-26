@@ -1477,7 +1477,7 @@ async function extension(j) {
     j.check('toolbar click opens an existing transcript', existingUrl === 'https://chromescribe.yeoux.net/transcript.html?id=42', existingUrl);
     j.check('an existing transcript is not queued again', existing.queued.length === 0);
     await contextWorker.context({ linkUrl: contextLink }, { id: 1, url: 'https://www.youtube.com/', title: 'Journey context page' });
-    const rows = await json(j, '/api/queue?platforms=youtube');
+    const rows = (await json(j, '/api/queue/all?limit=1000')).filter(row => row.status === 'pending');
     j.check('toolbar click puts a new page in the share queue', rows.some(row => row.id === fresh.queued[0]?.id && row.url === page.url), JSON.stringify(fresh.queued));
     j.check('the context menu puts a link in the share queue', rows.some(row => row.id === contextWorker.queued[0]?.id && row.url === contextLink), JSON.stringify(contextWorker.queued));
   } finally {
