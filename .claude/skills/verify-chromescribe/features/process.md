@@ -29,7 +29,7 @@ paths:
 ## How to get to it (user POV)
 
 - Run `bash process.sh https://www.youtube.com/watch?v=<id>` from a shell.
-- The Chrome extension runs the same script through the local terminal.
+- The Chrome extension queues pages for `queue.sh`, which runs the same script for articles and TikTok.
 - `queue.sh` and `monitor.sh` call it for queued links and new uploads.
 
 ## Driving it with cs-verify

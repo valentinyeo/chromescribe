@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ChromeScribe",
-  "version": "1.5.1",
-  "description": "One-click send current URL to Claude Code for transcription or summarization",
+  "version": "1.6.0",
+  "description": "One-click send current URL to ChromeScribe for transcription or summarization",
   "permissions": [
     "activeTab",
     "contextMenus",
@@ -10,7 +10,7 @@
     "alarms"
   ],
   "host_permissions": [
-    "https://chromescribe-dashboard.ancient-glitter-9ac9.workers.dev/*",
+    "https://chromescribe.yeoux.net/*",
     "https://www.tiktok.com/*"
   ],
   "background": {

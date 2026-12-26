@@ -4,6 +4,15 @@ Load this directory as an unpacked extension in Chrome or Edge. After updating
 the files, reload ChromeScribe on the browser's extensions page, then refresh
 any open YouTube tabs.
 
+## Transcribing a page
+
+Version 1.6.0 sends pages to the ChromeScribe queue instead of a local terminal.
+Click the toolbar icon, or right-click a page or link and choose **Process with
+ChromeScribe**. The queue page opens and shows progress; a page that already has a
+transcript opens it instead. If you are signed out, the queue page asks you to sign
+in; then click again. A `!` on the icon means the page could not be queued, and its
+tooltip says why.
+
 ## Channel subscriptions
 
 Version 1.5.0 adds channels directly through the dashboard API instead of opening
@@ -20,8 +29,9 @@ If you are signed out, it pauses and catches up after you sign in at https://chr
 ## TikTok transcription
 
 Open a TikTok video and click the ChromeScribe extension icon. The extension
-runs the local `process.bat` script, which downloads the video with `yt-dlp`,
-extracts its audio with `ffmpeg`, and sends it to Cloudflare for transcription.
+adds it to the share queue, and the Windows scheduled task runs `queue.sh`, which
+downloads the video with `yt-dlp`, extracts its audio with `ffmpeg`, and sends it
+to Cloudflare for transcription.
 
 If downloading fails with `Unexpected response from webpage request`, check
 `yt-dlp --version`. Version 2026.07.04 has a known TikTok extraction bug fixed

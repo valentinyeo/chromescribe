@@ -1410,13 +1410,14 @@ async function addChannel(j) {
   j.proof.push(proofFile);
 }
 
-function extensionWorker(background, transcripts) {
+function extensionWorker(j, background, transcripts) {
   const opened = [];
+  const queued = [];
   let listener = null;
   let contextListener = null;
   let settle = null;
   const chrome = {
-    action: { onClicked: { addListener: fn => { listener = fn; } } },
+    action: { onClicked: { addListener: fn => { listener = fn; } }, setBadgeText() {}, setTitle() {} },
     runtime: { onInstalled: { addListener() {} }, onStartup: { addListener() {} }, onMessage: { addListener() {} } },
     contextMenus: { create() {}, onClicked: { addListener: fn => { contextListener = fn; } } },
     storage: { local: { get: async fallback => fallback, set: async () => {} } },
@@ -1431,10 +1432,20 @@ function extensionWorker(background, transcripts) {
     URLSearchParams,
     setTimeout,
     clearTimeout,
-    fetch: async url => ({ ok: true, json: async () => ({ data: String(url).includes('/api/transcripts') ? transcripts : [] }) }),
+    fetch: async (url, options = {}) => {
+      if (options.method === 'POST') {
+        const body = JSON.parse(options.body);
+        const response = await j.api(new URL(url).pathname, { method: 'POST', body });
+        const payload = JSON.parse(response.text);
+        queued.push({ url: body.url, status: response.status, id: payload.data?.id });
+        return { ok: response.status === 200, status: response.status, json: async () => payload };
+      }
+      return { ok: true, json: async () => ({ data: String(url).includes('/api/transcripts') ? transcripts : [] }) };
+    },
   }, { filename: 'background.js' });
   return {
     opened,
+    queued,
     click: tab => new Promise((resolve, reject) => {
       if (!listener) return reject(new Error('background.js registered no action click listener'));
       settle = resolve;
@@ -1455,21 +1466,26 @@ async function extension(j) {
   j.check('the toolbar runs the service worker directly', !manifest.action?.default_popup && !manifest.side_panel);
   const background = readFileSync(join(ROOT, 'extension', 'background.js'), 'utf8');
   const page = { url: 'https://www.youtube.com/watch?v=JOURNEYEXT1', title: 'Journey extension video' };
-  const fresh = extensionWorker(background, []);
-  const terminalUrl = await fresh.click(page);
-  const decoded = decodeURIComponent(terminalUrl);
-  j.check('toolbar click sends a new page to the local terminal', terminalUrl.startsWith('http://localhost:7681/') && decoded.includes('process.bat') && decoded.includes(page.url), terminalUrl);
-  const existing = extensionWorker(background, [{ id: 42, video_id: 'JOURNEYEXT1', title: 'Journey existing transcript' }]);
-  const existingUrl = await existing.click(page);
-  j.check('toolbar click opens an existing transcript', /\/transcript\.html\?id=42$/.test(existingUrl), existingUrl);
-  const contextWorker = extensionWorker(background, []);
   const contextLink = 'https://www.youtube.com/watch?v=JOURNEYCTX1';
-  const contextUrl = await contextWorker.context({ linkUrl: contextLink }, { url: 'https://www.youtube.com/', title: 'Journey context page' });
-  const contextDecoded = decodeURIComponent(contextUrl);
-  j.check('the context menu sends a link to the local terminal', contextUrl.startsWith('http://localhost:7681/') && contextDecoded.includes('process.bat') && contextDecoded.includes(contextLink), contextUrl);
+  const fresh = extensionWorker(j, background, []);
+  const existing = extensionWorker(j, background, [{ id: 42, video_id: 'JOURNEYEXT1', title: 'Journey existing transcript' }]);
+  const contextWorker = extensionWorker(j, background, []);
+  try {
+    const freshUrl = await fresh.click(page);
+    j.check('toolbar click opens the queue page', freshUrl === 'https://chromescribe.yeoux.net/queue.html', freshUrl);
+    const existingUrl = await existing.click(page);
+    j.check('toolbar click opens an existing transcript', existingUrl === 'https://chromescribe.yeoux.net/transcript.html?id=42', existingUrl);
+    j.check('an existing transcript is not queued again', existing.queued.length === 0);
+    await contextWorker.context({ linkUrl: contextLink }, { id: 1, url: 'https://www.youtube.com/', title: 'Journey context page' });
+    const rows = await json(j, '/api/queue?platforms=youtube');
+    j.check('toolbar click puts a new page in the share queue', rows.some(row => row.id === fresh.queued[0]?.id && row.url === page.url), JSON.stringify(fresh.queued));
+    j.check('the context menu puts a link in the share queue', rows.some(row => row.id === contextWorker.queued[0]?.id && row.url === contextLink), JSON.stringify(contextWorker.queued));
+  } finally {
+    for (const { id } of [...fresh.queued, ...contextWorker.queued]) if (id) await j.api(`/api/queue/${id}`, { method: 'DELETE' }).catch(() => {});
+  }
   j.check('extension queues TikTok saves to the share API', readFileSync(join(ROOT, 'extension', 'tiktok-saves.js'), 'utf8').includes('periodInMinutes: 15') && readFileSync(join(ROOT, 'extension', 'tiktok-saves.js'), 'utf8').includes('/api/queue'));
   const proofFile = join(j.proofDir, 'extension-action.json');
-  writeFileSync(proofFile, JSON.stringify({ terminal: fresh.opened, existing: existing.opened, context: contextWorker.opened }, null, 2));
+  writeFileSync(proofFile, JSON.stringify({ toolbar: { opened: fresh.opened, queued: fresh.queued }, existing: existing.opened, context: { opened: contextWorker.opened, queued: contextWorker.queued } }, null, 2));
   j.proof.push(proofFile);
 }
 

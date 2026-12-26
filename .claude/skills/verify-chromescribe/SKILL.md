@@ -86,7 +86,7 @@ Production does each of these and the local instance does not. Each line names w
 - **ffmpeg chunking for audio over 500 KB.** The fake download is 10 seconds of audio, so only the direct upload runs. The chunked path and `/api/whisper` chunk uploads are not driven by any journey.
 - **Jina Reader, FXTwitter and YouTube oEmbed.** The `curl` wrapper answers these outside hosts and passes every other URL to the real `curl`.
 - **Monitor `--force` API stubs.** The `monitor` journey's force runs replace `curl` with canned transcribe, analyze and Telegram responses, so they prove the script flow, not the local API. The polling run in the same journey drives the real local Worker through `/api/channels`, `/api/transcribe` and `/api/transcripts/<id>/analyze`; `queue-drain` covers the real `--force` hand-off.
-- **VPSManager terminal and extension dashboard list.** The `extension` journey stubs the `chrome` API because the terminal at `localhost:7681` is not started, and stubs `fetch` for the dashboard list when it evaluates `background.js`.
+- **Extension browser API and dashboard list.** The `extension` journey stubs the `chrome` API and the dashboard list when it evaluates `background.js`; its queue posts reach the running Worker.
 - **Codex through `hax`.** `cli-learn` and `cli-lens` fake `hax` and `yt-dlp`, so they prove the CLI plumbing, not the learning output.
 - **Telegram.** Notifications are off by default (`CHROMESCRIBE_TELEGRAM`). The `monitor` journey checks both the default no-send and the enabled send, and the pipeline `curl` wrapper answers Telegram if one is sent.
 - **Windows TikTok drain task.** The `phone-share` journey queues full and short TikTok links through the API but no journey drains them; draining runs only on the Windows box.
