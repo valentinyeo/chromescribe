@@ -36,3 +36,4 @@ Preconditions:
 
 - The copy button uses the clipboard API. The journey grants clipboard permissions; a headless browser without them leaves the button unchanged.
 - The page is documentation only. It reads nothing from the API, so a bad API cannot break it, and a passing journey does not prove the API works.
+- Product gap: the page is stale against the app. It lists only `list`, `search`, `get`, `cat`, `url` and `view`, omitting `channels`, `subscribe`, `unsubscribe`, `pause`, `resume`, `learn` and `lens`; it says the CLI reads its token from the environment and omits `CHROMESCRIBE_YEO_KEY` and the vault-first lookup; and its HTTP table omits the queue, reports, stats, channels mutations, analyze, summarize, classify and speak routes.

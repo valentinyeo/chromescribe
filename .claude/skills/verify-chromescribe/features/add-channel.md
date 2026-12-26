@@ -45,3 +45,4 @@ Preconditions:
 - A duplicate check is case-insensitive and matches anywhere in the file, so it also catches a handle that appears on another line.
 - `add_channel.bat` needs Git Bash or WSL; the Linux journey proves the bash script and the batch file's wiring, not a Windows run. Its WSL fallback hardcodes `/mnt/c/Users/valen/Documents/GitHub/chromescribe`, so only the Git Bash path is portable.
 - The TikTok note is about monitoring, not this script: the first run marks the current backlog as processed and only new videos are transcribed.
+- Product gap: the YouTube branch matches any argument starting with `UC` (`UC*)`) and does not validate the 24-character channel id shape, so a short `UC...` value is written to `channels.txt` instead of refused.
