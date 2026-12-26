@@ -1,7 +1,6 @@
 importScripts('tiktok-saves.js');
-const PROJECT_DIR = "C:/Users/valen/Documents/GitHub/chromescribe";
-const TERMINAL_BASE = "http://localhost:7681/";
-const DASHBOARD_BASE = "https://chromescribe-dashboard.ancient-glitter-9ac9.workers.dev";
+const DASHBOARD_BASE = "https://chromescribe.yeoux.net";
+const QUEUE_PAGE = `${DASHBOARD_BASE}/queue.html`;
 const LIBRARY_CACHE_MS = 5 * 60 * 1000;
 const DEFAULT_WATCHED_CHANNELS = [
   { id: "UC_mYaQAE6-71rjSN6CeCA-g", handle: "@NeetCode" },
@@ -37,46 +36,29 @@ function isValidUrl(url) {
   return url && (url.startsWith("http://") || url.startsWith("https://"));
 }
 
-function deriveTitle(url) {
-  try {
-    const u = new URL(url);
-    if (u.hostname.includes("youtube.com") || u.hostname === "youtu.be") {
-      const id = u.searchParams.get("v") || u.pathname.split("/").pop();
-      return `CS: youtube/${id}`;
-    }
-    if (u.hostname.includes("tiktok.com")) {
-      return `CS: tiktok${u.pathname.slice(0, 30)}`;
-    }
-    return `CS: ${u.hostname.replace("www.", "")}`;
-  } catch {
-    return "ChromeScribe";
-  }
-}
-
-function cleanPageTitle(title) {
-  if (!title) return null;
-  return title.replace(/\s*[-|]\s*YouTube\s*$/i, "").trim() || null;
-}
-
-function buildCmd(tabUrl) {
-  return `cd /d "${PROJECT_DIR}" && .\\process.bat "${tabUrl}"`;
-}
-
-function openTerminal(cmd, title) {
-  const params = new URLSearchParams({
-    cwd: PROJECT_DIR,
-    cmd,
-    title
+async function enqueueUrl(url) {
+  const response = await fetch(`${DASHBOARD_BASE}/api/queue`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    redirect: "manual",
+    body: JSON.stringify({ url }),
   });
-
-  chrome.tabs.create({ url: `${TERMINAL_BASE}?${params.toString()}` });
+  if (response.type === "opaqueredirect" || [0, 401, 403].includes(response.status)) {
+    return { signedOut: true };
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.success) {
+    throw new Error(payload.error || `ChromeScribe API returned ${response.status}`);
+  }
+  return payload.data;
 }
 
-function openInTerminal(tabUrl, pageTitle) {
-  if (!isValidUrl(tabUrl)) return;
-
-  const title = (pageTitle && `CS: ${pageTitle}`) || deriveTitle(tabUrl);
-  openTerminal(buildCmd(tabUrl), title);
+function showClickResult(tabId, result) {
+  if (result.success && !result.alreadyExists) chrome.tabs.create({ url: QUEUE_PAGE });
+  if (tabId === undefined) return;
+  chrome.action.setBadgeText({ tabId, text: result.success ? "" : "!" });
+  chrome.action.setTitle({ tabId, title: result.success ? "ChromeScribe" : `ChromeScribe: ${result.error}` });
 }
 
 function sourceVideoId(sourceUrl) {
@@ -173,8 +155,21 @@ async function processOrOpen(tab) {
     }
   }
 
-  openInTerminal(url, cleanPageTitle(tab.title));
-  return { success: true, alreadyExists: false };
+  try {
+    const queued = await enqueueUrl(url);
+    if (queued.signedOut) {
+      chrome.tabs.create({ url: QUEUE_PAGE });
+      return { success: false, error: "Signed out. Sign in on the tab that just opened, then try again" };
+    }
+    if (queued.transcript_id) {
+      const transcript = { id: queued.transcript_id, videoId, viewUrl: transcriptViewUrl({ id: queued.transcript_id }) };
+      openTranscript(transcript);
+      return { success: true, alreadyExists: true, transcript };
+    }
+    return { success: true, alreadyExists: false };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
 }
 
 async function rememberWatchedChannel(channel) {
@@ -188,8 +183,8 @@ async function rememberWatchedChannel(channel) {
   libraryStatusCachedAt = 0;
 }
 
-chrome.action.onClicked.addListener((tab) => {
-  processOrOpen(tab);
+chrome.action.onClicked.addListener(async (tab) => {
+  showClickResult(tab.id, await processOrOpen(tab));
 });
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
@@ -250,8 +245,7 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
-chrome.contextMenus.onClicked.addListener((info, tab) => {
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const url = info.linkUrl || info.pageUrl || tab.url;
-  const title = !info.linkUrl ? tab.title : null;
-  processOrOpen({ url, title });
+  showClickResult(tab?.id, await processOrOpen({ url }));
 });

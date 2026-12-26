@@ -73,7 +73,7 @@ Coverage: 36 of 36 features mapped.
 - [Summary repair](./summary-repair.md) covers the analyze retry in `process.sh` and `monitor.sh` and the daily Worker cron that fills missing TL;DRs.
 - [Transcript backfill and category refine](./backfill.md) covers `backfill_summaries.sh`, `backfill_summarize.sh`, `backfill_classify.sh`, `refine_category.sh` and the summarize and classify routes.
 - [Backfill a whole channel](./channel-backfill.md) covers `backfill_jimmyreilly.sh`, its cached upload list, its skip rule and its `monitor.sh --force` loop.
-- [Chrome extension](./extension.md) covers the toolbar action, the local terminal wiring and TikTok saves.
+- [Chrome extension](./extension.md) covers the toolbar action, the share queue wiring and TikTok saves.
 - [Phone share API](./phone-share.md) covers `POST /api/queue` for the Android app.
 - [Android app updates](./android-updates.md) covers `/api/android/latest` and `/api/android/releases/<versionCode>/app.apk`.
 - [Update a transcript](./update-transcript.md) covers `PUT /api/transcripts/<id>` and `update_transcript.py`.

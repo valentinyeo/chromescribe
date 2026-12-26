@@ -1,5 +1,5 @@
 const SEC_UID = 'MS4wLjABAAAAO8vjkqSS1JkvuHoW-QqfEGHehWGnNUw7e__oQOp6csS2ko6HkiSgZOLvWDR6GPph';
-const QUEUE_URL = 'https://chromescribe-dashboard.ancient-glitter-9ac9.workers.dev/api/queue';
+const QUEUE_URL = 'https://chromescribe.yeoux.net/api/queue';
 const FAVS_URL = 'https://www.tiktok.com/api/user/collect/item_list/?aid=1988&count=30&cursor=0&secUid=' + SEC_UID;
 const MAX_SEEN = 1000;
 
