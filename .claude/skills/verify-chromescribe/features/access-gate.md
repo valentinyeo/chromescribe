@@ -9,7 +9,7 @@ paths:
 
 # API login gate
 
-When `CHRO10_API_GATE` is `"1"`, the Worker checks the Cloudflare Access JWT on every `/api/*` request before routing. A missing audience `ACCESS_AUD` or a token that fails signature, issuer, audience or expiry checks gets a JSON 401; valid logins pass. API responses send no CORS headers, and `/reports/<id>` stays outside the gate.
+When `CHRO10_API_GATE` is `"1"`, the Worker checks the Cloudflare Access JWT on every non-OPTIONS `/api/*` request before routing. A missing audience `ACCESS_AUD` or a token that fails signature, issuer, audience or expiry checks gets a JSON 401; valid logins pass. API responses send no CORS headers, and `/reports/<id>` stays outside the gate.
 
 ## Sub-features
 
@@ -41,6 +41,7 @@ Preconditions:
 ## Gotchas
 
 - The local launch deliberately sets `CHRO10_API_GATE=0`, so no journey hits a 401 from the running local Worker; the unit suite drives the gate branches with generated keys and the deploy live check verifies the real Cloudflare Access gate.
+- `OPTIONS` requests return 204 before the gate runs, so a preflight is answered without a login even when the gate is on; the gate file's local preflight check runs with the switch off.
 - `ACCESS_AUD` is a Worker secret that is not in the repo; a production deploy with it missing refuses every login.
 - The Worker checks the assertion header that Cloudflare Access adds after the edge login; service tokens pass at the edge and the Worker still verifies the assertion when the gate is on.
 - No CORS headers are sent, so only same-origin dashboard pages may call the API.
