@@ -281,6 +281,28 @@
       text-decoration: underline;
     }
 
+    .creator-btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border: 1px solid #0057ff;
+      border-radius: 999px;
+      background: transparent;
+      color: #6ea8ff;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .creator-btn:hover { background: rgba(0, 87, 255, 0.12); }
+    .creator-btn:disabled { opacity: 0.5; cursor: wait; }
+    .creator-btn { margin-top: 8px; padding: 5px 12px; font-size: 12px; }
+    .creator-btn.is-subscribed { border-color: #333; color: #a1a1aa; }
+    [data-theme="light"] .creator-btn { color: #0057ff; }
+    [data-theme="light"] .creator-btn.is-subscribed { border-color: #d4d4d8; color: #555; }
+
     .video-tags {
       display: flex;
       flex-wrap: wrap;
@@ -899,6 +921,7 @@
       <div class="video-info">
         <h1 class="video-title" id="title"></h1>
         <p class="video-meta" id="meta"></p>
+        <button type="button" class="creator-btn" id="creatorBtn" onclick="toggleCreator()" style="display:none;">Subscribe</button>
         <div class="video-tags" id="videoTags"></div>
       </div>
     </div>
@@ -1029,6 +1052,44 @@
       el.innerHTML = '<a class="channel-link" href="/?channel=' + encodeURIComponent(meta.channel) + '">' + escapeHtml(meta.channel) + '</a> • ' + read;
     }
     
+    let creator = null;
+
+    function paintCreator() {
+      const button = document.getElementById('creatorBtn');
+      button.textContent = (creator.subscribed ? 'Unsubscribe from ' : 'Subscribe to ') + creator.name;
+      button.title = creator.subscribed ? 'Stop transcribing new videos from this creator' : 'Transcribe new videos from this creator automatically';
+      button.classList.toggle('is-subscribed', creator.subscribed);
+      button.style.display = '';
+    }
+
+    async function loadCreator(id) {
+      const res = await fetch(API + '/creators?ids=' + id);
+      const { success, data } = await res.json();
+      if (!success || !data.length) return;
+      creator = data[0];
+      paintCreator();
+    }
+
+    async function toggleCreator() {
+      const button = document.getElementById('creatorBtn');
+      button.disabled = true;
+      try {
+        const res = creator.subscribed
+          ? await fetch(API + '/channels/' + encodeURIComponent(creator.channel_id), { method: 'DELETE' })
+          : await fetch(API + '/transcripts/' + creator.transcript_id + '/subscribe', { method: 'POST' });
+        const { success, data, error } = await res.json();
+        if (!success) throw new Error(error || 'Subscription request failed');
+        creator = creator.subscribed
+          ? { ...creator, channel_id: null, subscribed: false }
+          : { ...creator, channel_id: data.id, name: data.name, subscribed: true };
+        paintCreator();
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
     async function init() {
       const params = new URLSearchParams(window.location.search);
       const id = params.get('id');
@@ -1139,6 +1200,7 @@
         
         document.getElementById('title').textContent = displayTitle;
         setMetaLine(meta);
+        loadCreator(meta.id).catch(() => {});
 
         document.getElementById('videoTags').innerHTML = meta.category ? '<span class="category-pill">' + escapeHtml(meta.category) + '</span>' : '';
 

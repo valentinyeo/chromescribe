@@ -4,6 +4,7 @@ import { addEstimatedTimestamps } from './timestamps.mjs';
 import { enqueueSharedUrl, hashUrl, listPendingQueue, listAllQueue, updateQueue, deleteQueue } from './queue-lib.mjs';
 import { handleAndroidUpdates } from './android-updates.mjs';
 import { parseChannelInput } from './channels-lib.mjs';
+import { listCreators, parseCreatorIds, subscribeToCreator, CREATOR_IDS_MAX } from './creators.mjs';
 import { accessGate } from './access-gate.mjs';
 
 interface Env {
@@ -126,6 +127,19 @@ async function resolveYoutubeChannel(input: { id: string | null; handle: string 
   }
   if (!name && !pageResolved) throw new Error('Could not resolve this YouTube channel. Check the URL or handle and try again.');
   return { id, handle: handle || id, name: name || handle?.slice(1) || id };
+}
+
+async function addChannel(db: D1Database, { id, handle, platform }: { id: string | null; handle: string | null; platform: string }) {
+  if (id) {
+    const existing = await db.prepare('SELECT id, handle, name, platform, paused FROM channels WHERE id = ?').bind(id).first();
+    if (existing) return { ...existing, already_exists: true };
+  }
+  let name = handle?.slice(1) || id;
+  if (platform === 'youtube') ({ id, handle, name } = await resolveYoutubeChannel({ id, handle }));
+  const inserted = await db.prepare('INSERT INTO channels (id, platform, handle, name) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING')
+    .bind(id, platform, handle, name).run();
+  const row = await db.prepare('SELECT id, handle, name, platform, paused FROM channels WHERE id = ?').bind(id).first();
+  return { ...row, already_exists: inserted.meta.changes === 0 };
 }
 
 function audioBase64(buffer: ArrayBuffer): string {
@@ -736,23 +750,28 @@ const handleApi = async (request: Request, env: Env): Promise<Response> => {
       }
       const parsed = parseChannelInput(body?.input);
       if (!parsed) return handleError(new Error('Enter a YouTube channel URL, @handle, UC channel ID, or TikTok profile'), 400);
-      let { id, handle, platform } = parsed;
-      if (id) {
-        const existing = await env.DB.prepare('SELECT id, handle, name, platform, paused FROM channels WHERE id = ?').bind(id).first();
-        if (existing) return jsonResponse({ ...existing, already_exists: true });
+      try {
+        return jsonResponse(await addChannel(env.DB, parsed));
+      } catch (err) {
+        return handleError(err, 400);
       }
-      let name = handle?.slice(1) || id;
-      if (platform === 'youtube') {
-        try {
-          ({ id, handle, name } = await resolveYoutubeChannel({ id, handle }));
-        } catch (err) {
-          return handleError(err, 400);
-        }
+    }
+
+    if (request.method === 'GET' && path === 'creators') {
+      const ids = parseCreatorIds(url.searchParams.get('ids'));
+      if (!ids) return handleError(new Error(`ids must be 1 to ${CREATOR_IDS_MAX} transcript IDs`), 400);
+      await ensureChannels(env.DB);
+      return jsonResponse(await listCreators(env, ids));
+    }
+
+    if (request.method === 'POST' && /^transcripts\/\d+\/subscribe$/.test(path)) {
+      await ensureChannels(env.DB);
+      try {
+        const result = await subscribeToCreator(env, Number(path.split('/')[1]), (creator: any) => addChannel(env.DB, creator));
+        return result.error ? handleError(new Error(result.error), result.status) : jsonResponse(result.data);
+      } catch (err) {
+        return handleError(err, 400);
       }
-      const inserted = await env.DB.prepare('INSERT INTO channels (id, platform, handle, name) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING')
-        .bind(id, platform, handle, name).run();
-      const row = await env.DB.prepare('SELECT id, handle, name, platform, paused FROM channels WHERE id = ?').bind(id).first();
-      return jsonResponse({ ...row, already_exists: inserted.meta.changes === 0 });
     }
 
     if (request.method === 'POST' && path.startsWith('channels/') && path.endsWith('/refresh')) {
