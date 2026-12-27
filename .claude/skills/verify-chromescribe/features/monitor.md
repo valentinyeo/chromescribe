@@ -17,6 +17,7 @@ paths:
 - `monitor-channels` reads active channels from `GET /api/channels?active=1`, falling back to `channels.txt`.
 - `monitor-force` processes one given video with `--force <video_id> [title]`, or a TikTok video URL with `--force https://www.tiktok.com/@<handle>/video/<id>`.
 - `monitor-youtube` reads each channel's feed and skips Shorts and processed ids.
+- `monitor-queue` posts each new YouTube video to `/api/queue` instead of downloading it when `MONITOR_QUEUE_YOUTUBE=1`, so the Windows box downloads it. The id is marked processed once the API reports a transcript. Covered by `dashboard/test/monitor-shorts.test.mjs`, not by this journey.
 - `monitor-tiktok` seeds a TikTok backlog on first run when the listing has at least ten videos, and processes at most five new videos per run.
 - `monitor-transcribe` uploads audio or combined chunks and analyzes the result.
 - `monitor-analysis-retry` retries the analyze call up to three times and stops once the server has written the TL;DR. See [Summary repair](./summary-repair.md).

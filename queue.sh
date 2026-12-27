@@ -18,7 +18,7 @@ export PATH="$HOME/.local/bin:$HOME/.deno/bin:$HOME/.npm-global/bin:$PATH"
 MONITOR_SH="${MONITOR_SH:-$SCRIPT_DIR/monitor.sh}"
 QUEUE_LOCK_FILE="${QUEUE_LOCK_FILE:-/tmp/chromescribe-queue.lock}"
 API_MAX_TIME="${QUEUE_API_MAX_TIME:-30}"
-QUEUE_PLATFORMS="${QUEUE_PLATFORMS:-youtube,article}"
+QUEUE_PLATFORMS="${QUEUE_PLATFORMS:-article}"
 
 if python3 -c 'import sys; sys.exit(0)' >/dev/null 2>&1; then
     PYTHON=python3
@@ -145,7 +145,11 @@ while IFS=$'\t' read -r qid video_id url; do
                 | "$PYTHON" -c 'import sys,json; print(json.load(sys.stdin)["title"])'; } 2>/dev/null )
             [ -n "$title" ] || title="Shared from Android"
             log "Queue #$qid: $title ($url)"
-            REQUIRE_ANALYZE=1 "$MONITOR_SH" --force "$video_id" "$title" < /dev/null 2>&1 | tee "$output_file"
+            if [ "$PYTHON" = python3 ]; then
+                REQUIRE_ANALYZE=1 "$MONITOR_SH" --force "$video_id" "$title" < /dev/null 2>&1 | tee "$output_file"
+            else
+                (cd "$SCRIPT_DIR" && CHROMESCRIBE_NO_OPEN=1 REQUIRE_ANALYZE=1 bash ./process.sh "$url" < /dev/null) 2>&1 | tee "$output_file"
+            fi
             process_rc=${PIPESTATUS[0]}
             ;;
     esac

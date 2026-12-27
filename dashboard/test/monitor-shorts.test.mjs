@@ -145,6 +145,42 @@ printf 'New count: %s\\n' "$NEW_COUNT"
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('MONITOR_QUEUE_YOUTUBE queues new videos instead of downloading and only marks finished ones processed', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'monitor-queue-test-'));
+  try {
+    writeFileSync(join(dir, 'processed'), '');
+    writeFileSync(join(dir, 'calls'), '');
+    const script = `set -uo pipefail
+PROCESSED_FILE="$TEST_DIR/processed"
+NEW_COUNT=0
+TODAY=2026-01-01
+channel_id=UCtest
+log() { echo "$*"; }
+is_youtube_short() { return 1; }
+get_todays_videos() { printf 'NewVideo001\\tNew\\nDoneVideo01\\tDone\\nDownVideo01\\tDown\\n'; }
+process_video() { echo "DOWNLOADED $1" >> "$TEST_DIR/calls"; }
+api_call() {
+  echo "$*" >> "$TEST_DIR/calls"
+  case "$*" in
+    *NewVideo001*) echo '{"success":true,"data":{"queued":true,"id":5,"platform":"youtube"}}' ;;
+    *DoneVideo01*) echo '{"success":true,"data":{"queued":false,"transcript_id":9,"platform":"youtube"}}' ;;
+    *) echo 'error code: 1101' ;;
+  esac
+}
+${functionBody('queue_youtube_video')}
+${autoLoop}
+printf 'New count: %s\\n' "$NEW_COUNT"
+`;
+    const result = run('bash', ['-c', script], { env: { ...process.env, TEST_DIR: dir, MONITOR_QUEUE_YOUTUBE: '1' } });
+    const calls = readFileSync(join(dir, 'calls'), 'utf8');
+    assert.doesNotMatch(calls, /DOWNLOADED/, result.stdout + result.stderr);
+    assert.match(calls, /^POST \/api\/queue .*\{"url":"https:\/\/www\.youtube\.com\/watch\?v=NewVideo001"\}$/m);
+    assert.equal(readFileSync(join(dir, 'processed'), 'utf8'), 'DoneVideo01\n');
+    assert.match(result.stdout, /FAILED: could not queue DownVideo01/);
+    assert.match(result.stdout, /New count: 1\n/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('Shorts guard is auto-only: force and process_video keep accepting Shorts', () => {
   const force = block('if [ -n "$FORCE_VIDEO" ]; then', '\nif api_call GET "/api/channels?active=1"');
   const processVideo = functionBody('process_video');

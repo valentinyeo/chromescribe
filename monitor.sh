@@ -252,6 +252,23 @@ print(json.dumps({"url": url, "title": title, "markdown_content": md}))
 }
 
 
+queue_youtube_video() {
+    local video_id="$1" title="$2" result
+    result=$(api_call POST /api/queue --max-time 30 -H "Content-Type: application/json" \
+        -d "{\"url\":\"https://www.youtube.com/watch?v=${video_id}\"}")
+    case "$result" in
+        *'"transcript_id":'*)
+            echo "$video_id" >> "$PROCESSED_FILE"
+            log "  Already transcribed: $video_id ($title)"
+            ;;
+        *'"queued":true'*)
+            NEW_COUNT=$((NEW_COUNT + 1))
+            log "  Queued: $video_id ($title)"
+            ;;
+        *) log "  FAILED: could not queue $video_id, will retry next run. Response: $result" ;;
+    esac
+}
+
 TODAY=$(date +%Y-%m-%d)
 FORCE_VIDEO=""
 FORCE_TITLE=""
@@ -383,6 +400,11 @@ while IFS= read -r line; do
 
         if is_youtube_short "$video_id"; then
             log "  Skipping Short: $video_id ($title)"
+            continue
+        fi
+
+        if [ "${MONITOR_QUEUE_YOUTUBE:-0}" = 1 ]; then
+            queue_youtube_video "$video_id" "$title"
             continue
         fi
 
