@@ -66,7 +66,7 @@ Coverage: 36 of 36 features mapped.
 - [CLI channel commands](./cli-channels.md) covers `channels`, `subscribe`, `unsubscribe`, `pause` and `resume`.
 - [CLI learn](./cli-learn.md) covers `chromescribe learn`.
 - [CLI lens reports](./cli-lens.md) covers `chromescribe lens`.
-- [process.sh pipeline](./process.md) covers the video and article transcription pipeline.
+- [process.sh pipeline](./process.md) covers the video and article transcription pipeline and its Windows `process.bat` launcher.
 - [queue.sh drain loop](./queue-drain.md) covers the share queue lifecycle.
 - [monitor.sh](./monitor.md) covers channel polling, force mode and Telegram gating.
 - [Add a channel from the shell](./add-channel.md) covers `add_channel.sh`, `add_channel.bat` and the offline `channels.txt` list.

@@ -42,4 +42,4 @@ Preconditions:
 - Real learning calls Codex through `hax` and takes minutes. The journey stubs `hax` and `yt-dlp`, so it proves the CLI plumbing, file layout and citations, not model quality.
 - `learn` rejects non-YouTube channels.
 - The lens repository is a separate git repository. The CLI initializes it but never commits or pushes.
-- A second run skips transcripts whose checksum is unchanged. The journey starts from a fresh temp repository.
+- A second run skips transcript ids already recorded in `VIDEOS.md`; per-note SHA-256 checksums reuse notes for ids not yet recorded, such as after an interrupted merge. The journey starts from a fresh temp repository.

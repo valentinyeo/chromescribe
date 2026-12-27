@@ -939,6 +939,8 @@ async function processPipeline(j) {
   let retryId = 0;
   let audioId = 0;
   try {
+    const processBat = readFileSync(join(ROOT, 'process.bat'), 'utf8');
+    j.check('process.bat launches process.sh through Git Bash or WSL', processBat.includes('process.sh') && processBat.includes('bash.exe') && processBat.includes('wsl.exe'), 'process.bat wiring');
     tools.jina(articleTitle);
     const articleMark = devLogMark(j);
     const article = j.run('bash', [join(tools.dir, 'process.sh'), articleUrl], { cwd: tools.dir, env: tools.env, timeout: 180000 });

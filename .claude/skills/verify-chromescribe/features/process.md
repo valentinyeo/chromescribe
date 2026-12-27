@@ -3,6 +3,7 @@ name: process
 journey: process
 paths:
   - process.sh
+  - process.bat
   - upload_article.py
   - fxtwitter_article.py
   - cf_access.py
@@ -13,11 +14,12 @@ paths:
 
 # process.sh pipeline
 
-`process.sh <url>` turns one YouTube, TikTok, X or article link into a transcript: download or extract, upload, then run hosted analysis.
+`process.sh <url>` turns one YouTube, TikTok, X or article link into a transcript: download or extract, upload, then run hosted analysis. `process.bat` is the Windows launcher for the same script through Git Bash or WSL.
 
 ## Sub-features
 
 - `process-video` downloads YouTube, TikTok and X video links with `yt-dlp`, extracts audio with `ffmpeg`, and uploads small audio to `/api/transcribe`.
+- `process-windows` runs `process.sh` from `process.bat` through Git Bash or a WSL fallback.
 - `process-chunked` splits large audio and sends each chunk to `/api/whisper`, then uploads combined markdown.
 - `process-article` reads an article or X post through Jina Reader or FXTwitter and uploads it with `upload_article.py`.
 - `process-existing` stops when the link is already transcribed.
@@ -29,6 +31,7 @@ paths:
 ## How to get to it (user POV)
 
 - Run `bash process.sh https://www.youtube.com/watch?v=<id>` from a shell.
+- On Windows run `process.bat https://www.youtube.com/watch?v=<id>` from a shell.
 - The Chrome extension queues pages for `queue.sh`, which runs the same script for articles and TikTok.
 - `queue.sh` and `monitor.sh` call it for queued links and new uploads.
 
@@ -40,6 +43,7 @@ Preconditions:
 - The journey copies `process.sh`, `upload_article.py`, `fxtwitter_article.py`, `cf_access.py`, `lib/cf_access.sh` and `lib/analyze.sh` into a temp directory, puts a stub `yt-dlp` on `PATH` that writes a real 10 second audio file with the real `ffmpeg`, and adds a `curl` wrapper that answers only the outside network (Jina Reader, FXTwitter, YouTube oEmbed) and hands every other URL to the real `curl`.
 - It runs with `CHROMESCRIBE_API` set to the local instance and `CHROMESCRIBE_NO_OPEN=1`.
 
+- **Windows launcher.** Run `cs-verify journey process`. The journey reads `process.bat` and requires it to call `process.sh`, look up `bash.exe` and name the `wsl.exe` fallback. The Linux journey does not execute the batch file.
 - **Article path.** Run `cs-verify journey process`. The journey runs `process.sh https://example.com/journey-process-<stamp>`. It must exit 0 and print `Phase 1 complete! Article #<id>`.
 - **Article checks.** The Worker log must show `POST /api/transcribe 201`, a transcript row for the article must exist in local D1, its body must read back from local R2, and the Worker log must show `POST /api/transcripts/<id>/analyze`.
 - **Article summary.** The article path must print `Cloudflare summary complete` from the real analyze handler and the fake AI.
@@ -56,3 +60,4 @@ Preconditions:
 - Jina Reader, FXTwitter and YouTube oEmbed are the only faked network calls. `r.jina.ai` in particular is a real paid service.
 - Product gap: the small-audio multipart branch of `/api/transcribe` already summarizes and classifies the new transcript, then `process.sh` calls `/api/transcripts/<id>/analyze` again, paying for a second summarize and classify pass.
 - Product gap: `upload_article.py` prints an `HTTPError` but exits 0, like `update_transcript.py`; `process.sh` still stops when the error response carries no transcript id.
+- Product gap: `queue-lib.mjs` accepts a YouTube `/live/<id>` link and normalises it to `/watch?v=<id>`, but the Worker's `parseVideoUrl` only recognises `/watch?v=`, `youtu.be/` and `/shorts/`, and `process.sh` derives no id from `/live/`. Running `process.sh` directly on a YouTube live URL therefore stores it as an `article:<hash>` transcript instead of the YouTube video id.
