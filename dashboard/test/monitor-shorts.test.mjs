@@ -153,6 +153,7 @@ test('MONITOR_QUEUE_YOUTUBE queues new videos instead of downloading and only ma
     const script = `set -uo pipefail
 PROCESSED_FILE="$TEST_DIR/processed"
 NEW_COUNT=0
+TODAY=2026-01-01
 channel_id=UCtest
 log() { echo "$*"; }
 is_youtube_short() { return 1; }
