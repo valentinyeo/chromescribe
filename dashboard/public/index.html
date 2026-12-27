@@ -342,6 +342,26 @@
       color: var(--fg, #fff);
       text-decoration: underline;
     }
+
+    .creator-btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border: 1px solid var(--accent-soft-border);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--accent-soft-fg);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .creator-btn:hover { background: var(--accent-soft-bg); }
+    .creator-btn:disabled { opacity: 0.5; cursor: wait; }
+    .creator-btn.is-subscribed { border-color: var(--border); color: var(--muted); }
+    .creator-btn.is-loading { visibility: hidden; }
     
     .card-meta {
       display: flex;
@@ -1330,6 +1350,7 @@
       .card-channel { display: none; }
       .card-meta { display: block; }
       .card-meta > :not(.card-tags) { display: none; }
+      .card-meta > .creator-btn { display: inline-flex; margin-top: 6px; padding: 5px 12px; }
 
       .card-tags {
         margin-bottom: 0;
@@ -1883,6 +1904,7 @@
               <div class="card-meta">
                 ${renderCardTags(t)}
                 <span class="card-channel-link" data-channel="${escapeHtml(t.channel || '')}" title="Show only this channel">${escapeHtml(t.channel || '')}</span>
+                ${creatorButton(t)}
                 <span class="card-age">${relativeAge(t.created_at)}</span>
               </div>
               <p class="card-summary" data-summary-id="${t.id}"></p>
@@ -1898,6 +1920,74 @@
         </div>
       `;
     }
+
+    const creators = new Map();
+
+    function creatorButton(t) {
+      if (/^(?:article|x):/.test(t.video_id)) return '';
+      const creator = creators.get(t.id);
+      if (creator === null) return '';
+      const subscribed = !!creator?.subscribed;
+      const name = creator?.name || t.channel || 'this creator';
+      const hint = subscribed ? `Stop transcribing new videos from ${name}` : `Transcribe new videos from ${name} automatically`;
+      return `<button type="button" class="creator-btn${subscribed ? ' is-subscribed' : ''}${creator ? '' : ' is-loading'}" data-creator-id="${t.id}" title="${escapeHtml(hint)}" aria-label="${escapeHtml(hint)}">${subscribed ? 'Unsubscribe' : 'Subscribe'}</button>`;
+    }
+
+    function paintCreators(ids) {
+      const rows = new Map(transcripts.map(t => [t.id, t]));
+      document.querySelectorAll('.creator-btn').forEach(button => {
+        const id = Number(button.dataset.creatorId);
+        if (ids.has(id) && rows.has(id)) button.outerHTML = creatorButton(rows.get(id));
+      });
+    }
+
+    async function loadCreators(rows) {
+      const ids = rows.filter(t => !creators.has(t.id) && !/^(?:article|x):/.test(t.video_id)).map(t => t.id);
+      if (!ids.length) return;
+      try {
+        const res = await fetch(`${API_BASE}/creators?ids=${ids.join(',')}`);
+        const { success, data } = await res.json();
+        if (!success) return;
+        ids.forEach(id => creators.set(id, null));
+        data.forEach(creator => creators.set(creator.transcript_id, creator));
+        paintCreators(new Set(ids));
+      } catch (err) {}
+    }
+
+    async function toggleCreator(button) {
+      const id = Number(button.dataset.creatorId);
+      const creator = creators.get(id);
+      if (!creator || button.disabled) return;
+      button.disabled = true;
+      try {
+        const res = creator.subscribed
+          ? await fetch(`${API_BASE}/channels/${encodeURIComponent(creator.channel_id)}`, { method: 'DELETE' })
+          : await fetch(`${API_BASE}/transcripts/${id}/subscribe`, { method: 'POST' });
+        const { success, data, error } = await res.json();
+        if (!success) throw new Error(error || 'Subscription request failed');
+        const next = creator.subscribed
+          ? { channel_id: null, subscribed: false }
+          : { channel_id: data.id, subscribed: true };
+        const changed = new Set();
+        creators.forEach((other, otherId) => {
+          if (other?.key !== creator.key) return;
+          creators.set(otherId, { ...other, ...next });
+          changed.add(otherId);
+        });
+        paintCreators(changed);
+        showToast(next.subscribed ? `Subscribed to ${data.name}` : `Unsubscribed from ${creator.name}`);
+      } catch (err) {
+        button.disabled = false;
+        showToast(err.message, 'error');
+      }
+    }
+
+    document.addEventListener('click', e => {
+      const button = e.target.closest('.creator-btn');
+      if (!button) return;
+      e.preventDefault();
+      toggleCreator(button);
+    });
 
     function summaryLine(text) {
       const start = text.search(/^##\s+TL;DR\s*$/m);
@@ -1946,6 +2036,7 @@
       document.getElementById('videoGrid').insertAdjacentHTML('beforeend', next.map(cardHtml).join(''));
       renderedCount += next.length;
       watchSummaries();
+      loadCreators(next);
       return true;
     }
 

@@ -83,6 +83,8 @@ All `/api/*` calls go through Cloudflare Zero Trust and need the
 - `PATCH /api/channels/:id {paused: true|false}`; pausing skips monitoring without removing the subscription or its transcripts.
 - `POST /api/channels/:id/refresh` re-resolves YouTube names and handles without degrading real metadata; TikTok is unchanged.
 - `DELETE /api/channels/:id`.
+- `GET /api/creators?ids=1,2` (up to 60 transcript IDs) returns the creator of each YouTube or TikTok transcript with `channel_id` and `subscribed`; a paused channel counts as not subscribed. Articles and X posts are left out.
+- `POST /api/transcripts/:id/subscribe` finds the video's creator and subscribes, or resumes a paused subscription.
 - The Worker lazily creates an empty `channels` table and adds `paused INTEGER NOT NULL DEFAULT 0` once per database binding per isolate. There are no seeded subscriptions.
 
 ### Reports

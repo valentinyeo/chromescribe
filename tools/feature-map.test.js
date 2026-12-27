@@ -71,6 +71,7 @@ const DYNAMIC_API_ROUTES = [
   { marker: "path.startsWith('channels/') && path.endsWith('/refresh')", route: '/api/channels/<id>/refresh' },
   { marker: "path.startsWith('channels/')", route: '/api/channels/<id>' },
   { marker: '/^transcripts\\/\\d+\\/source$/', route: '/api/transcripts/<id>/source' },
+  { marker: '/^transcripts\\/\\d+\\/subscribe$/', route: '/api/transcripts/<id>/subscribe' },
   { marker: "path.startsWith('transcripts/')", route: '/api/transcripts/<id>' },
   { marker: "path.startsWith('transcript/') && path.endsWith('/content')", route: '/api/transcript/<id>/content' },
   { marker: '/^speak\\/[^/]+$/', route: '/api/speak/<id>' },

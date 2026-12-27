@@ -563,6 +563,7 @@ async function queue(j) {
 async function subscriptions(j) {
   const handle = `journey${STAMP}`.toLowerCase();
   let id = null;
+  let videoId = null;
   try {
     const created = await json(j, '/api/channels', { method: 'POST', body: { input: `https://www.tiktok.com/@${handle}` } });
     id = created.id;
@@ -595,6 +596,29 @@ async function subscriptions(j) {
     const resumed = (await json(j, '/api/channels')).find(channel => channel.id === id);
     j.check('Resume clears paused', resumed?.paused === 0, String(resumed?.paused));
 
+    const subscribed = async () => (await json(j, '/api/channels')).some(channel => channel.id === id);
+    const title = `Journey creator video ${STAMP}`;
+    const videoUrl = `https://www.tiktok.com/@${handle}/video/${String(Date.now()).padEnd(19, '0')}`;
+    const video = await json(j, '/api/transcribe', { method: 'POST', body: { url: videoUrl, markdown_content: markdown(title).replace(/\*\*Source:\*\* .*/, `**Source:** ${videoUrl}`) } });
+    videoId = video.id;
+    await page.goto(j.url('/'), { waitUntil: 'networkidle' });
+    const button = page.locator(`.creator-btn[data-creator-id="${videoId}"]`);
+    await page.waitForFunction(value => document.querySelector(`.creator-btn[data-creator-id="${value}"]`)?.textContent === 'Unsubscribe', videoId);
+    j.check('a subscribed creator card offers Unsubscribe at phone width', await button.isVisible());
+    await j.shot('subscriptions-card-phone');
+    await button.click();
+    await page.waitForFunction(value => document.querySelector(`.creator-btn[data-creator-id="${value}"]`)?.textContent === 'Subscribe', videoId);
+    j.check('Unsubscribe on a card deletes the subscription and stays on home', !(await subscribed()) && new URL(page.url()).pathname === '/', page.url());
+    await page.goto(j.url(`/transcript.html?id=${videoId}`), { waitUntil: 'networkidle' });
+    const creatorBtn = page.locator('#creatorBtn');
+    await page.waitForFunction(() => document.querySelector('#creatorBtn')?.textContent.startsWith('Subscribe to'));
+    await creatorBtn.click();
+    await page.waitForFunction(() => document.querySelector('#creatorBtn')?.textContent.startsWith('Unsubscribe from'));
+    j.check('Subscribe on the video page adds the creator', await subscribed(), await creatorBtn.textContent());
+    await j.shot('subscriptions-video-phone');
+    await page.goto(j.url('/subscriptions.html'), { waitUntil: 'networkidle' });
+    await row.waitFor();
+
     page.once('dialog', dialog => dialog.accept());
     await row.locator('button[data-action="remove"]').click();
     await page.waitForFunction(value => ![...document.querySelectorAll('.channel-row')].some(item => item.textContent.includes(value)), `@${handle}`);
@@ -603,6 +627,7 @@ async function subscriptions(j) {
     await j.shot('subscriptions-after-remove');
     id = null;
   } finally {
+    await removeTranscript(j, videoId).catch(() => {});
     if (id) await j.api(`/api/channels/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
   }
 }
