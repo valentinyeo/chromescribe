@@ -57,7 +57,6 @@ test('strict parser accepts canonical YouTube shapes', () => {
     ['https://m.youtube.com/watch?v=abcdefghijk', 'abcdefghijk'],
     ['https://youtu.be/abcdefghijk', 'abcdefghijk'],
     ['https://youtu.be/abcdefghijk?si=tracking', 'abcdefghijk'],
-    ['https://www.youtube.com/shorts/abcdefghijk', 'abcdefghijk'],
     ['https://m.youtube.com/live/abcdefghijk', 'abcdefghijk'],
     ['  https://www.youtube.com/watch?v=abcdefghijk  ', 'abcdefghijk'],
   ];
@@ -66,6 +65,14 @@ test('strict parser accepts canonical YouTube shapes', () => {
     assert.ok(parsed, `expected ${url} to parse`);
     assert.equal(parsed.id, id);
     assert.equal(parsed.url, `https://www.youtube.com/watch?v=${id}`);
+  }
+});
+
+test('a Shorts link keeps its /shorts/ form so the transcript can be filed as a Short', () => {
+  for (const url of ['https://www.youtube.com/shorts/abcdefghijk', 'https://m.youtube.com/shorts/abcdefghijk?si=tracking']) {
+    const parsed = parseStrictYouTubeUrl(url);
+    assert.equal(parsed.prefixedId, 'abcdefghijk');
+    assert.equal(parsed.url, 'https://www.youtube.com/shorts/abcdefghijk');
   }
 });
 

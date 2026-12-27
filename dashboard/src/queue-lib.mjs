@@ -28,12 +28,14 @@ export function parseStrictYouTubeUrl(rawUrl) {
   if (!YOUTUBE_HOSTS.has(host)) return null;
 
   let id = null;
+  let path = 'watch?v=';
   if (host === 'youtu.be') {
     id = u.pathname.split('/').filter(Boolean)[0] || null;
   } else if (u.pathname === '/watch') {
     id = u.searchParams.get('v');
   } else if (u.pathname.startsWith('/shorts/')) {
     id = u.pathname.slice('/shorts/'.length).split('/')[0] || null;
+    path = 'shorts/';
   } else if (u.pathname.startsWith('/live/')) {
     id = u.pathname.slice('/live/'.length).split('/')[0] || null;
   }
@@ -44,7 +46,7 @@ export function parseStrictYouTubeUrl(rawUrl) {
     platform: 'youtube',
     id,
     prefixedId: id,
-    url: `https://www.youtube.com/watch?v=${id}`,
+    url: `https://www.youtube.com/${path}${id}`,
   };
 }
 

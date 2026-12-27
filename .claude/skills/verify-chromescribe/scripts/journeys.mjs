@@ -218,7 +218,42 @@ async function retryUntil(playwrightLocator, timeout = 15000) {
   return false;
 }
 
+async function homeTabs(j) {
+  const digits = STAMP.replace(/\D/g, '').padEnd(17, '7').slice(0, 17);
+  const clips = [
+    { title: `Journey TikTok clip ${STAMP}`, url: `https://www.tiktok.com/@journey/video/${digits}` },
+    { title: `Journey Shorts clip ${STAMP}`, url: `https://www.youtube.com/shorts/${youtubeId('SHRT')}` },
+  ];
+  const created = [];
+  try {
+    for (const clip of clips) {
+      const row = await json(j, '/api/transcribe', { method: 'POST', body: { url: clip.url, title: clip.title, markdown_content: markdown(clip.title) } });
+      if (row?.id) created.push(row.id);
+    }
+    const counts = (await j.api('/api/transcripts?limit=1')).json;
+    j.check('the API counts the scratch clips as shorts', created.length === 2 && counts.shorts >= 2, `${counts.shorts} of ${counts.total}`);
+    const page = await j.open('/');
+    const settled = () => page.waitForFunction(value => document.querySelector('#tabShortsCount')?.textContent.replace(/\D/g, '') === String(value), counts.shorts, { timeout: 20000 });
+    const shown = async () => {
+      const text = await page.textContent('#videoGrid');
+      return clips.filter(clip => text.includes(clip.title)).length;
+    };
+    await page.waitForSelector('#videoGrid .card');
+    await settled();
+    j.check('the Videos tab leaves out the TikTok and the Short', (await shown()) === 0);
+    await page.click('#tabShorts');
+    j.check('the Shorts & TikToks tab shows both', (await shown()) === 2 && page.url().includes('tab=shorts'), page.url());
+    await j.shot('home-shorts-tab');
+    await page.goto(j.url('/?tab=shorts'), { waitUntil: 'networkidle' });
+    await settled();
+    j.check('a direct link opens the Shorts & TikToks tab', (await shown()) === 2);
+  } finally {
+    for (const id of created) await removeTranscript(j, id);
+  }
+}
+
 async function home(j) {
+  await homeTabs(j);
   const title = `Journey scratch card ${STAMP}`;
   let created = null;
   let page = null;
@@ -601,7 +636,7 @@ async function subscriptions(j) {
     const videoUrl = `https://www.tiktok.com/@${handle}/video/${String(Date.now()).padEnd(19, '0')}`;
     const video = await json(j, '/api/transcribe', { method: 'POST', body: { url: videoUrl, markdown_content: markdown(title).replace(/\*\*Source:\*\* .*/, `**Source:** ${videoUrl}`) } });
     videoId = video.id;
-    await page.goto(j.url('/'), { waitUntil: 'networkidle' });
+    await page.goto(j.url('/?tab=shorts'), { waitUntil: 'networkidle' });
     const button = page.locator(`.creator-btn[data-creator-id="${videoId}"]`);
     await page.waitForFunction(value => document.querySelector(`.creator-btn[data-creator-id="${value}"]`)?.textContent === 'Unsubscribe', videoId);
     j.check('a subscribed creator card offers Unsubscribe at phone width', await button.isVisible());

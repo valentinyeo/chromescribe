@@ -400,6 +400,44 @@
       white-space: nowrap;
     }
 
+    .format-tabs {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 8px 24px 0;
+      display: flex;
+      gap: 20px;
+    }
+
+    .format-tab {
+      padding: 12px 0 10px;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .format-tab:hover { color: var(--foreground); }
+
+    .format-tab.active {
+      color: var(--foreground);
+      border-bottom-color: var(--accent);
+    }
+
+    .format-tab .count {
+      margin-left: 6px;
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    @media (max-width: 768px) {
+      .format-tabs { padding: 4px 16px 0; }
+    }
+
     .category-filters {
       max-width: 1280px;
       margin: 0 auto;
@@ -1468,6 +1506,11 @@
     </div>
   </header>
 
+  <div id="formatTabs" class="format-tabs" role="group" aria-label="Video length">
+    <button type="button" id="tabVideos" class="format-tab active" aria-pressed="true" onclick="setTab('videos')">Videos<span class="count" id="tabVideosCount"></span></button>
+    <button type="button" id="tabShorts" class="format-tab" aria-pressed="false" onclick="setTab('shorts')">Shorts &amp; TikToks<span class="count" id="tabShortsCount"></span></button>
+  </div>
+
   <div id="categoryFilters" class="category-filters">
     <div class="category-chips" id="categoryChips"></div>
     <button class="category-expand" id="categoryExpand" onclick="toggleCategories()" aria-expanded="false" title="Show all categories">More</button>
@@ -1617,6 +1660,9 @@
     let activeCategory = null;
     let activeChannel = null;
     let totalCount = 0;
+    let shortsCount = 0;
+    let activeTab = 'videos';
+    let renderedTab = 'videos';
     let listComplete = false;
     let loadToken = 0;
     let categoriesData = [];
@@ -1732,7 +1778,9 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      activeChannel = new URLSearchParams(window.location.search).get('channel') || null;
+      const params = new URLSearchParams(window.location.search);
+      activeChannel = params.get('channel') || null;
+      if (params.get('tab') === 'shorts') activeTab = 'shorts';
       loadTranscripts();
       loadCategories();
     });
@@ -1750,10 +1798,11 @@
       listComplete = false;
       try {
         const res = await fetch(`${API_BASE}/transcripts?limit=${FIRST_PAGE}`);
-        const { data, total } = await res.json();
+        const { data, total, shorts } = await res.json();
         if (token !== loadToken) return;
         transcripts = data || [];
         totalCount = Math.max(total || 0, transcripts.length);
+        shortsCount = shorts || 0;
         listComplete = transcripts.length >= totalCount;
         renderTranscripts();
         renderCategoryFilters(categoriesData);
@@ -1802,9 +1851,18 @@
     function renderCategoryFilters(categories) {
       const chipsBox = document.getElementById('categoryChips');
       const expandBtn = document.getElementById('categoryExpand');
-      const total = listComplete ? transcripts.length : Math.max(totalCount, transcripts.length);
+      const tab = shownTab();
+      const rows = tabRows(tab);
+      const total = tabTotal(tab);
+      if (listComplete) {
+        const counts = new Map();
+        for (const t of rows) counts.set(t.category, (counts.get(t.category) || 0) + 1);
+        categories = categories
+          .map(c => ({ category: c.category, count: counts.get(c.category) || 0 }))
+          .filter(c => c.count || c.category === activeCategory);
+      }
       const pinnedChips = PINNED_CLUSTERS.map(cluster => {
-        const count = transcripts.filter(cluster.matches).length;
+        const count = rows.filter(cluster.matches).length;
         return `<button class="category-chip ${activeCategory === cluster.id ? 'active' : ''}" onclick="setCategory('${cluster.id}')">${cluster.label}<span class="count">${count}</span></button>`;
       });
       const chips = [
@@ -1840,13 +1898,51 @@
       return String(s).replace(/'/g, "\\'").replace(/"/g, '&quot;');
     }
 
-    function filteredSorted() {
+    function setTab(tab) {
+      activeTab = tab;
+      activeCategory = null;
+      const url = new URL(window.location.href);
+      if (tab === 'shorts') url.searchParams.set('tab', tab); else url.searchParams.delete('tab');
+      history.replaceState(null, '', url);
+      renderCategoryFilters(categoriesData);
+      renderTranscripts();
+    }
+
+    function tabRows(tab) {
+      return transcripts.filter(t => !!t.is_short === (tab === 'shorts'));
+    }
+
+    function tabTotal(tab) {
+      const loaded = tabRows(tab).length;
+      if (listComplete) return loaded;
+      return Math.max(tab === 'shorts' ? shortsCount : totalCount - shortsCount, loaded);
+    }
+
+    function shownTab() {
+      if (!searchQuery && !activeChannel) return activeTab;
+      const other = activeTab === 'shorts' ? 'videos' : 'shorts';
+      return !filterRows(activeTab).length && filterRows(other).length ? other : activeTab;
+    }
+
+    function renderTabs() {
+      const narrowed = searchQuery || activeChannel;
+      for (const [tab, id] of [['videos', 'tabVideos'], ['shorts', 'tabShorts']]) {
+        const button = document.getElementById(id);
+        const count = narrowed ? filterRows(tab).length : tabTotal(tab);
+        button.classList.toggle('active', tab === renderedTab);
+        button.setAttribute('aria-pressed', String(tab === renderedTab));
+        document.getElementById(id + 'Count').textContent = count.toLocaleString();
+      }
+    }
+
+    function filterRows(tab) {
+      const rows = tabRows(tab);
       const activeCluster = getActiveCluster();
       let filtered = activeCluster
-        ? transcripts.filter(activeCluster.matches)
+        ? rows.filter(activeCluster.matches)
         : activeCategory
-          ? transcripts.filter(t => t.category === activeCategory)
-          : transcripts;
+          ? rows.filter(t => t.category === activeCategory)
+          : rows;
       if (activeChannel) {
         const n = activeChannel.toLowerCase();
         filtered = filtered.filter(t => {
@@ -1870,7 +1966,11 @@
         });
       }
 
-      return [...filtered].sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+      return filtered;
+    }
+
+    function filteredSorted() {
+      return [...filterRows(renderedTab)].sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
     }
 
     function relativeAge(value) {
@@ -2022,12 +2122,14 @@
     }
 
     function renderStats() {
-      const total = listComplete ? transcripts.length : Math.max(totalCount, transcripts.length);
+      renderTabs();
+      const total = tabTotal(renderedTab);
+      const everything = listComplete ? transcripts.length : Math.max(totalCount, transcripts.length);
       document.getElementById('stats').textContent = (activeCategory || activeChannel)
         ? `${view.length} of ${total} video${total !== 1 ? 's' : ''}`
         : `${total} video${total !== 1 ? 's' : ''}`;
       const search = document.getElementById('searchInput');
-      search.placeholder = `Search ${total.toLocaleString()} transcripts`;
+      search.placeholder = `Search ${everything.toLocaleString()} transcripts`;
     }
 
     function renderMore() {
@@ -2073,6 +2175,11 @@
       empty.classList.add('hidden');
 
       const previous = view.slice(0, renderedCount);
+      const tab = shownTab();
+      if (tab !== renderedTab) {
+        renderedTab = tab;
+        renderCategoryFilters(categoriesData);
+      }
       view = filteredSorted();
       const unchanged = keepRendered && previous.length <= view.length && previous.every((t, i) => t.id === view[i].id);
       if (!unchanged) {
@@ -2164,6 +2271,7 @@
         card.remove();
         renderedCount = Math.max(0, renderedCount - 1);
       }
+      if (transcripts.some(t => t.id === id && t.is_short)) shortsCount = Math.max(0, shortsCount - 1);
       transcripts = transcripts.filter(t => t.id !== id);
       totalCount = Math.max(0, totalCount - 1);
       view = view.filter(t => t.id !== id);
