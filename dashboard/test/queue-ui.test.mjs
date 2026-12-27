@@ -66,8 +66,8 @@ test('queue groups statuses, numbers oldest pending first, labels laptop/server 
   assert.equal(elements.count.textContent, '6 queue entries');
   assert.ok(elements.pending.innerHTML.indexOf('#1 Older pending') < elements.pending.innerHTML.indexOf('#2 Article pending'));
   assert.ok(elements.pending.innerHTML.indexOf('#2 Article pending') < elements.pending.innerHTML.indexOf('#3 Newer pending'));
-  assert.equal((elements.pending.innerHTML.match(/runs on the server/g) || []).length, 2);
-  assert.equal((elements.pending.innerHTML.match(/runs on the laptop/g) || []).length, 1);
+  assert.equal((elements.pending.innerHTML.match(/runs on the server/g) || []).length, 1);
+  assert.equal((elements.pending.innerHTML.match(/runs on the laptop/g) || []).length, 2);
   for (const platform of ['TikTok', 'Article', 'YouTube']) assert.ok(elements.pending.innerHTML.includes(platform));
   assert.match(elements.pending.innerHTML, /Added: 12 min ago/);
   assert.match(elements.pending.innerHTML, /Started: Not recorded/);

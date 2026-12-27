@@ -34,7 +34,7 @@ Preconditions:
 
 - **Create two rows.** Run `cs-verify journey queue`. The journey posts two YouTube links to `POST /api/queue`, then marks the second `failed` with reason `Journey failure reason` through `PUT /api/queue/<id>`.
 - **Sections render.** The journey opens `/queue.html` and compares `#count` with `GET /api/queue/all?limit=200`. The Waiting section shows the first link and the Failed section shows the reason.
-- **Routing label.** The waiting YouTube row carries `runs on the server`; a TikTok row would carry `runs on the laptop`.
+- **Routing label.** The waiting YouTube row carries `runs on the laptop`; an article row would carry `runs on the server`.
 - **Retry writes.** The journey clicks the row's Retry button and waits for the link in `#pending`. `GET /api/queue/all` then reports `status: pending` for that row.
 - **Remove confirms.** The journey marks a third scratch row failed, clicks its `Remove` button, accepts the confirm dialog, and requires the row to leave `#failed` and `GET /api/queue/all`. Seeded rows are not touched.
 - **Proof.** `proof/queue/queue-phone.png` shows all four sections and `queue-after-retry.png` shows the row back in Waiting.

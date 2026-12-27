@@ -530,7 +530,7 @@ async function queue(j) {
     const shown = Number((await page.textContent('#count')).replace(/[^0-9]/g, ''));
     j.check('queue page lists every row from the API', shown === all.length, `${shown} shown, ${all.length} in the API`);
     j.check('waiting column shows the new link', (await page.textContent('#pending')).includes(one));
-    j.check('waiting row says where it runs', (await page.textContent('#pending')).includes('runs on the server'));
+    j.check('waiting row says where it runs', (await page.textContent('#pending')).includes('runs on the laptop'));
     j.check('failed column shows the failure reason', (await page.textContent('#failed')).includes('Journey failure reason'));
     await j.shot('queue-phone');
 

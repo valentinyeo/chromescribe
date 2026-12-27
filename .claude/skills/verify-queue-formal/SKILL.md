@@ -50,7 +50,7 @@ Model: `formal/queue/Queue.tla`. Each Next action is one D1 statement or one dra
 
 - `Videos = {v1, v2}`, `Drainers = {d1, d2}`, `MaxShares = 2`, `MaxAttempts = 2`
 - Main run (`EnableCrash = TRUE`, recovery on): 15,254 states generated, 3,705 distinct, plus a 7,410 state liveness graph; the whole `check.sh` takes about 2 minutes on one worker
-- Platform filters (VPS `youtube,article` vs Windows `tiktok`) are omitted: both drainers may see every pending row (strictest claim race)
+- Platform filters (VPS `article` vs Windows `youtube,tiktok`) are omitted: both drainers may see every pending row (strictest claim race)
 - Transcript short-circuit in `enqueueSharedUrl` is modeled as "no new row once status is done"
 - `MaxAttempts = 2` matches `QUEUE_MAX_ATTEMPTS` in `queue-lib.mjs`. Both a claim and a lease return increment `attempts`, so a row gets two processing runs before the lease fails it
 - Time is not modelled. A processing row with no holder is a claim whose drainer died after the lease expired: that is exactly when `recoverStaleClaims` returns it to pending. A slow but live drainer can therefore still run twice, which the model leaves out and the ticket accepts as a risk

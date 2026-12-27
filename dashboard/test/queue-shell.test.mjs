@@ -289,19 +289,19 @@ test('service token is never printed', () => {
   }
 });
 
-test('default queue filter leaves TikTok for the residential drainer', () => {
+test('default queue filter leaves YouTube and TikTok for the residential drainer', () => {
   const r = runQueue();
   try {
     assert.equal(r.status, 0, r.output);
-    assert.match(r.curlLog, /GET\t.*\/api\/queue\?platforms=youtube,article\t/);
+    assert.match(r.curlLog, /GET\t.*\/api\/queue\?platforms=article\t/);
   } finally { r.cleanup(); }
 });
 
-test('QUEUE_PLATFORMS selects the Windows TikTok drainer', () => {
-  const r = runQueue({ platforms: 'tiktok', mode: 'empty' });
+test('QUEUE_PLATFORMS selects the Windows YouTube and TikTok drainer', () => {
+  const r = runQueue({ platforms: 'youtube,tiktok', mode: 'empty' });
   try {
     assert.equal(r.status, 0, r.output);
-    assert.match(r.curlLog, /GET\t.*\/api\/queue\?platforms=tiktok\t/);
+    assert.match(r.curlLog, /GET\t.*\/api\/queue\?platforms=youtube,tiktok\t/);
   } finally { r.cleanup(); }
 });
 
@@ -335,6 +335,8 @@ test('broken python3 Store stub falls back to python once for the entire drain',
   try {
     assert.equal(r.status, 0, r.output);
     assert.equal(r.pythonLog, 'stub\n');
+    assert.equal(r.monLog, '', 'monitor.sh needs python3, so YouTube must not reach it here');
+    assert.equal(r.processLog.split('\n')[0], `${r.repo}\t1\t1\thttps://www.youtube.com/watch?v=abcdefghijk`);
     assert.equal((r.curlLog.match(/"status":"done"/g) || []).length, 4);
   } finally { r.cleanup(); }
 });

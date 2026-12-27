@@ -17,7 +17,7 @@ The Android app shares a link with `POST /api/queue`. The API accepts YouTube, T
 - `share-article` accepts any other safe https link with an `article:<hash>` id.
 - `share-duplicate` returns the existing pending row instead of a second one.
 - `share-refuse` rejects unsupported, local, IP, credentialed or malformed links with 400.
-- `share-list` feeds `queue.sh` through `GET /api/queue?platforms=youtube,article`.
+- `share-list` feeds `queue.sh` through `GET /api/queue?platforms=article` on the VPS and `?platforms=youtube,tiktok` on the Windows box.
 
 ## How to get to it (user POV)
 

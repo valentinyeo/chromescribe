@@ -20,7 +20,7 @@ paths:
 
 - `drain-claim` marks a row `processing` before any work.
 - `drain-article` runs `process.sh` for article and full or short TikTok rows.
-- `drain-video` hands YouTube rows to `monitor.sh --force`.
+- `drain-video` hands YouTube rows to `monitor.sh --force`, or to `process.sh` on a host without `python3` (the Windows box).
 - `drain-done` marks the row `done` after success.
 - `drain-fail` marks it `failed` with a sanitised, 500-character reason.
 - `drain-lock` refuses a second concurrent run through `flock`.
@@ -28,7 +28,7 @@ paths:
 ## How to get to it (user POV)
 
 - A cron job or scheduled task runs `bash queue.sh`.
-- The VPS drains `youtube,article`; the Windows box drains `tiktok`.
+- The VPS drains `article`; the Windows box drains `youtube,tiktok`, because YouTube and TikTok block datacenter IPs.
 - The queue page shows the state each run leaves behind.
 
 ## Driving it with cs-verify

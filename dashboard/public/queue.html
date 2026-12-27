@@ -173,7 +173,7 @@
           <div class="meta">
             <span>${escapeHtml(platform)}</span>
             ${row.channel ? `<span>${escapeHtml(row.channel)}</span>` : ''}
-            ${row.status === 'pending' ? `<span>${platform === 'TikTok' ? 'runs on the laptop' : 'runs on the server'}</span>` : ''}
+            ${row.status === 'pending' ? `<span>${platform === 'Article' ? 'runs on the server' : 'runs on the laptop'}</span>` : ''}
             ${timeLabel('Added', row.created_at)}
             ${timeLabel('Started', row.started_at)}
             ${timeLabel('Finished', row.finished_at)}
