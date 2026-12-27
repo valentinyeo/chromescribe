@@ -3,7 +3,6 @@ name: extension
 journey: extension
 paths:
   - extension/**
-  - process.bat
 ---
 
 # Chrome extension
