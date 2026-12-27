@@ -195,6 +195,43 @@ test('the around call keeps its neighbour order when rows share a timestamp', as
   }
 });
 
+test('TikToks and Shorts are flagged and counted, ordinary short videos are not', async () => {
+  const env = makeEnv(4);
+  env.DB.raw.exec("UPDATE transcripts SET video_id = 'tiktok:123' WHERE id = 2; UPDATE transcripts SET is_short = 1 WHERE id = 3");
+  const body = await list(env, '?limit=10');
+  assert.deepEqual(body.data.filter(row => row.is_short).map(row => row.id).sort(), [2, 3]);
+  assert.equal(body.total, 4);
+  assert.equal(body.shorts, 2);
+});
+
+test('an upload from a /shorts/ link is saved as a Short and a watch link is not', async () => {
+  const env = makeEnv(1);
+  env.TRANSCRIPTS.put = async (key, value) => { env.TRANSCRIPTS.files.set(key, value); };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{}', { status: 404 });
+  try {
+    for (const url of ['https://www.youtube.com/shorts/abcdefghijk', 'https://www.youtube.com/watch?v=lmnopqrstuv']) {
+      const response = await call(env, 'transcribe', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, title: 'Clip', markdown_content: '# Clip\n\nwords' }),
+      });
+      assert.equal(response.status, 201);
+    }
+  } finally { globalThis.fetch = realFetch; }
+  const flag = id => env.DB.raw.prepare('SELECT is_short FROM transcripts WHERE video_id = ?').get(id).is_short;
+  assert.equal(flag('abcdefghijk'), 1);
+  assert.equal(flag('lmnopqrstuv'), 0);
+});
+
+test('a database from before the Shorts column gains it once and keeps its rows', async () => {
+  const env = makeEnv(3);
+  env.DB.raw.exec("ALTER TABLE transcripts DROP COLUMN is_short; UPDATE transcripts SET video_id = 'PcFQbfpZGo4' WHERE id = 2");
+  const [first, second] = await Promise.all([list(env, '?limit=10'), list(env, '?limit=10')]);
+  assert.equal(first.total, 3);
+  assert.deepEqual(first.data.filter(row => row.is_short).map(row => row.id), [2]);
+  assert.deepEqual(second, first);
+});
+
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const pageCode = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -331,6 +368,37 @@ test('deleting a card drops it from the list without reloading the list', async 
   assert.equal(vm.runInContext('transcripts.length', context), 149);
   assert.equal(vm.runInContext('transcripts.some(t => t.id === 150)', context), false);
   assert.equal(elements.stats.textContent, '149 videos');
+});
+
+test('Shorts and TikToks stay out of the Videos tab and have their own', async () => {
+  const { context, elements, release, cards, rows } = clientSetup(70);
+  for (const row of rows.slice(0, 5)) { row.is_short = true; row.category = 'Comedy'; }
+  const loading = context.loadTranscripts();
+  release();
+  await loading;
+  assert.equal(elements.stats.textContent, '65 videos');
+  assert.equal(elements.tabVideosCount.textContent, '65');
+  assert.equal(elements.tabShortsCount.textContent, '5');
+  assert.doesNotMatch(elements.videoGrid.innerHTML, /Fixture video 70</);
+  context.setTab('shorts');
+  assert.equal(cards(), 5);
+  assert.match(elements.videoGrid.innerHTML, /Fixture video 70</);
+  context.setTab('videos');
+  assert.equal(cards(), 60);
+});
+
+test('a search that only matches the other tab shows that tab, then returns when cleared', async () => {
+  const { context, elements, release, cards, rows } = clientSetup(70);
+  rows.at(-1).is_short = true;
+  const loading = context.loadTranscripts();
+  release();
+  await loading;
+  context.handleSearch('Needle');
+  assert.equal(cards(), 1);
+  assert.equal(elements.tabVideosCount.textContent, '0');
+  assert.equal(elements.tabShortsCount.textContent, '1');
+  context.handleSearch('');
+  assert.equal(elements.stats.textContent, '69 videos');
 });
 
 const videoPage = readFileSync(new URL('../public/transcript.html', import.meta.url), 'utf8');

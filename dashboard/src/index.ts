@@ -28,6 +28,7 @@ interface Transcript {
   thumbnail_url: string;
   category: string | null;
   tags: string | null;
+  is_short: number;
 }
 
 interface WhisperResponse {
@@ -76,6 +77,32 @@ async function ensureChannels(db: D1Database) {
   }
   await ready;
 }
+
+const shortsReady = new WeakMap<D1Database, Promise<void>>();
+const UNMARKED_SHORTS = ['PcFQbfpZGo4', 'audio-1774725357797'];
+
+async function ensureShorts(db: D1Database) {
+  let ready = shortsReady.get(db);
+  if (!ready) {
+    ready = (async () => {
+      const { results: cols } = await db.prepare('PRAGMA table_info(transcripts)').all<{ name: string }>();
+      if (cols.some(c => c.name === 'is_short')) return;
+      try {
+        await db.prepare('ALTER TABLE transcripts ADD COLUMN is_short INTEGER NOT NULL DEFAULT 0').run();
+      } catch (err) {
+        if (!(err instanceof Error) || !/duplicate column name:\s*is_short\b/i.test(err.message)) throw err;
+      }
+      await db.prepare('UPDATE transcripts SET is_short = 1 WHERE video_id IN (?, ?)').bind(...UNMARKED_SHORTS).run();
+    })().catch(err => {
+      shortsReady.delete(db);
+      throw err;
+    });
+    shortsReady.set(db, ready);
+  }
+  await ready;
+}
+
+const isShortUrl = (url: string): boolean => /^https?:\/\/(?:www\.|m\.)?youtube\.com\/shorts\//i.test(url);
 
 function decodeChannelName(value: string): string {
   return value.replace(/&(?:amp|quot|apos|lt|gt|#39|#\d+|#x[0-9a-f]+);/gi, entity => {
@@ -209,7 +236,7 @@ const formatDuration = (seconds: number): string => {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 };
 
-const LIST_COLUMNS = 'id, video_id, title, channel, duration, word_count, created_at, category, tags';
+const LIST_COLUMNS = 'id, video_id, title, channel, duration, word_count, created_at, category, tags, is_short';
 const LIST_PAGE_MAX = 500;
 
 const listPage = (params: URLSearchParams): { limit: number; offset: number } | null => {
@@ -224,6 +251,7 @@ const listPage = (params: URLSearchParams): { limit: number; offset: number } | 
 
 const listItem = (t: Transcript) => ({
   ...t,
+  is_short: !!t.is_short || t.video_id.startsWith('tiktok:'),
   duration_formatted: formatDuration(t.duration),
   created_at_formatted: new Date(t.created_at).toLocaleDateString('en-US', {
     year: 'numeric', month: 'short', day: 'numeric',
@@ -861,6 +889,7 @@ const handleApi = async (request: Request, env: Env): Promise<Response> => {
           total: total?.total ?? 0,
         });
       }
+      await ensureShorts(env.DB);
       const requestedVideoId = url.searchParams.get('video_id');
       const page = requestedVideoId ? null : listPage(url.searchParams);
       const statement = requestedVideoId
@@ -870,12 +899,12 @@ const handleApi = async (request: Request, env: Env): Promise<Response> => {
           : env.DB.prepare('SELECT * FROM transcripts ORDER BY created_at DESC');
       const [{ results }, count] = await Promise.all([
         statement.all<Transcript>(),
-        page ? env.DB.prepare('SELECT COUNT(*) AS total FROM transcripts').first<{ total: number }>() : null,
+        page ? env.DB.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(is_short = 1 OR video_id LIKE 'tiktok:%'), 0) AS shorts FROM transcripts").first<{ total: number; shorts: number }>() : null,
       ]);
       const body = JSON.stringify({
         success: true,
         data: results.map(listItem),
-        ...(count ? { total: count.total } : {}),
+        ...(count ? { total: count.total, shorts: count.shorts } : {}),
       });
       const etag = `"${await sha256Hex(body)}"`;
       const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' };
@@ -1014,6 +1043,7 @@ const handleApi = async (request: Request, env: Env): Promise<Response> => {
     }
 
     if (request.method === 'POST' && path === 'transcribe') {
+      await ensureShorts(env.DB);
       const contentType = request.headers.get('content-type') || '';
       
       if (contentType.includes('application/json')) {
@@ -1101,8 +1131,8 @@ const handleApi = async (request: Request, env: Env): Promise<Response> => {
 
           const result = await env.DB
             .prepare(`
-              INSERT INTO transcripts (video_id, title, channel, duration, srt_path, word_count, thumbnail_url)
-              VALUES (?, ?, ?, ?, ?, ?, ?)
+              INSERT INTO transcripts (video_id, title, channel, duration, srt_path, word_count, thumbnail_url, is_short)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             `)
             .bind(
               videoId,
@@ -1111,7 +1141,8 @@ const handleApi = async (request: Request, env: Env): Promise<Response> => {
               Math.round(wordCount / 2.5),
               srtPath,
               wordCount,
-              getThumbnailUrl(parsed, noembedThumbnail)
+              getThumbnailUrl(parsed, noembedThumbnail),
+              isShortUrl(videoUrl) ? 1 : 0
             )
             .run();
 
@@ -1285,8 +1316,8 @@ ${srtContent || transcript.text}
           : null;
         const result = await env.DB
           .prepare(`
-            INSERT INTO transcripts (video_id, title, channel, duration, srt_path, word_count, thumbnail_url)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO transcripts (video_id, title, channel, duration, srt_path, word_count, thumbnail_url, is_short)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           `)
           .bind(
             videoId,
@@ -1295,7 +1326,8 @@ ${srtContent || transcript.text}
             Math.round(wordCount / 2.5),
             srtPath,
             wordCount,
-            thumbnailUrl
+            thumbnailUrl,
+            isShortUrl(videoUrl) ? 1 : 0
           )
           .run();
 
