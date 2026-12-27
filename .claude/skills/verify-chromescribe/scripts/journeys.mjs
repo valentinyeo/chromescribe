@@ -636,7 +636,7 @@ async function subscriptions(j) {
     const videoUrl = `https://www.tiktok.com/@${handle}/video/${String(Date.now()).padEnd(19, '0')}`;
     const video = await json(j, '/api/transcribe', { method: 'POST', body: { url: videoUrl, markdown_content: markdown(title).replace(/\*\*Source:\*\* .*/, `**Source:** ${videoUrl}`) } });
     videoId = video.id;
-    await page.goto(j.url('/'), { waitUntil: 'networkidle' });
+    await page.goto(j.url('/?tab=shorts'), { waitUntil: 'networkidle' });
     const button = page.locator(`.creator-btn[data-creator-id="${videoId}"]`);
     await page.waitForFunction(value => document.querySelector(`.creator-btn[data-creator-id="${value}"]`)?.textContent === 'Unsubscribe', videoId);
     j.check('a subscribed creator card offers Unsubscribe at phone width', await button.isVisible());
