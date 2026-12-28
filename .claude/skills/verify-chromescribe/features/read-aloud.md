@@ -13,8 +13,8 @@ The video page turns a transcript's stored summary into spoken audio through `GE
 
 ## Sub-features
 
-- `speak-route` reads the stored markdown for `GET /api/speak/<id>`, keeps the text before `## Full Transcript` or `## Full Article`, strips metadata, heading markers, links and timestamp markers, and splits it into chunks under 1800 characters; a missing transcript or body answers 404 and a transcript whose remaining text is empty answers 422.
-- `speak-deepgram` calls `https://api.deepgram.com/v1/speak?model=aura-2-thalia-en&encoding=mp3` with `Authorization: Token <DEEPGRAM_API_KEY>`, one POST per chunk, concatenates the returned MP3 bytes and answers 502 when the service fails.
+- `speak-route` reads the stored markdown for `GET /api/speak/<id>`, keeps the text before `## Full Transcript` or `## Full Article`, strips metadata, heading markers, links and timestamp markers, and splits it into chunks under 600 characters; a missing transcript or body answers 404 and a transcript whose remaining text is empty answers 422.
+- `speak-deepgram` calls `https://api.deepgram.com/v1/speak?model=aura-2-thalia-en&encoding=mp3` with `Authorization: Token <DEEPGRAM_API_KEY>`, one POST per chunk with at most six in flight, concatenates the returned MP3 bytes in text order and answers 502 when the service fails.
 - `speak-cache` stores the concatenated audio in R2 at `tts/<id>-<hash>.mp3`, keyed by the first 16 hex characters of SHA-256 over the spoken summary text; a replay serves the same bytes without another Deepgram call, and a changed summary writes a new key.
 - `speak-ranges` answers with `Content-Type: audio/mpeg`, `Content-Length`, `Accept-Ranges: bytes` and `Cache-Control: public, max-age=31536000, immutable`; `Range` requests answer 206 with `Content-Range` and an unsatisfiable range answers 416 with `Content-Range: bytes */<length>`.
 - `speak-ui` offers `Read aloud` in the video More panel and on the `r` key, creates an audio player with controls bound to `/api/speak/<id>`, and includes the action in the shortcut list and command menu.
