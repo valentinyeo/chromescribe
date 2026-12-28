@@ -680,6 +680,7 @@ async function creatorSubscriptions(j) {
     const video = await json(j, '/api/transcribe', { method: 'POST', body: { url: videoUrl, markdown_content: markdown(title).replace(/\*\*Source:\*\* .*/, `**Source:** ${videoUrl}`) } });
     videoId = video.id;
     const page = await j.open('/?tab=shorts');
+    await page.setViewportSize({ width: 1280, height: 800 });
     const cardButton = page.locator(`.creator-btn[data-creator-id="${videoId}"]`);
     await page.waitForFunction(value => document.querySelector(`.creator-btn[data-creator-id="${value}"]`)?.textContent === 'Unsubscribe', videoId);
     const cardMenu = page.locator('.card-actions').filter({ has: cardButton });

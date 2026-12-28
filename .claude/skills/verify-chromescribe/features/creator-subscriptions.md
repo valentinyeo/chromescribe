@@ -35,7 +35,7 @@ Preconditions:
 - `cs-verify launch --seed real` and `cs-verify doctor` are ok.
 - The journey creates a scratch TikTok subscription and transcript for it through the API, then deletes both.
 
-- **Subscribed card.** Run `cs-verify journey creator-subscriptions`. The journey subscribes a scratch TikTok handle through `POST /api/channels`, writes a scratch TikTok transcript for that handle, and opens `/?tab=shorts`.
+- **Subscribed card.** Run `cs-verify journey creator-subscriptions`. The journey subscribes a scratch TikTok handle through `POST /api/channels`, writes a scratch TikTok transcript for that handle, and opens `/?tab=shorts` at 1280x800, because phone cards have no `⋮` menu.
 - **Card unsubscribe.** The `.creator-btn` in the scratch card's `⋮` menu reads `Unsubscribe`; clicking it removes the channel from `GET /api/channels`, closes the menu and stays on `/`.
 - **Card subscribe.** The same menu then reads `Subscribe`; clicking it creates the channel again with `paused: 0` and restores `Unsubscribe`.
 - **Video page.** Opening `/transcript.html?id=<id>` shows `Unsubscribe from <name>`; clicking removes the channel, clicking again on `Subscribe to <name>` adds it back.
