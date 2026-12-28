@@ -39,13 +39,14 @@ Each feature file starts with YAML front matter carrying `name`, `journey` and a
 
 ## Features
 
-Coverage: 36 of 36 features mapped.
+Coverage: 38 of 38 features mapped.
 
 - [Home list, search and categories](./home.md) covers `/` and `/index.html`, search, category chips, channel filtering and card delete.
 - [Home keyboard shortcuts and command menu](./home-commands.md) covers the `?` shortcut list, the `Ctrl+K` command menu, card selection and single-key navigation on `/`.
 - [Home list scroll restoration](./home-scroll.md) covers saving the home scroll offset when a card opens and restoring it on return.
 - [Home pinned category clusters](./home-clusters.md) covers the AI, Health, Russia and SEO cluster chips, their matching rules, filtering and keyboard cycling.
 - [Home paged list loading](./home-paging.md) covers `/api/transcripts` limit and offset paging, ETag caching, the first-page load, background fill, sentinel batches and search over the merged list.
+- [Home Shorts and TikToks tab](./home-tabs.md) covers the `Videos` and `Shorts & TikToks` tabs, `/?tab=shorts`, tab counts and the queue `/shorts/` form.
 - [Phone and desktop layouts](./layout.md) covers the responsive header, list, video tabs and navigation on `/` and `/transcript.html`.
 - [Video page](./video.md) covers `/transcript.html?id=<id>`, summary and transcript tabs, neighbour navigation, More actions, the command menu and the missing-id error.
 - [Read aloud](./read-aloud.md) covers `GET /api/speak/<id>`, Deepgram speech, R2 caching, byte ranges and the video page audio player.
@@ -55,6 +56,7 @@ Coverage: 36 of 36 features mapped.
 - [Add video](./add-video.md) covers the home Add modal and the transcribe endpoint.
 - [Queue page](./queue.md) covers `/queue.html`, the four sections, Retry and Remove.
 - [Subscriptions page](./subscriptions.md) covers `/subscriptions.html`, filter, subscribe, pause, resume and remove.
+- [Creator subscriptions from every video](./creator-subscriptions.md) covers `Subscribe` and `Unsubscribe` on home cards and the video page through `/api/creators`, `/api/transcripts/<id>/subscribe` and channel deletion.
 - [Reports and public report pages](./reports.md) covers `/reports.html` and the public `/reports/<id>` page.
 - [Stats page](./stats.md) covers `/stats.html` storage, media, transcript and category counts.
 - [Settings page](./settings.md) covers `/settings.html` docs and copy buttons.

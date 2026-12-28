@@ -667,6 +667,50 @@ async function subscriptions(j) {
   }
 }
 
+async function creatorSubscriptions(j) {
+  const handle = `journeyc${STAMP}`.toLowerCase();
+  let channelId = null;
+  let videoId = null;
+  try {
+    const channel = await json(j, '/api/channels', { method: 'POST', body: { input: `https://www.tiktok.com/@${handle}` } });
+    channelId = channel.id;
+    j.check('scratch creator is subscribed through the API', channelId === `tiktok:@${handle}`, channelId);
+    const title = `Journey creator subscribe ${STAMP}`;
+    const videoUrl = `https://www.tiktok.com/@${handle}/video/${String(Date.now()).padEnd(19, '0')}`;
+    const video = await json(j, '/api/transcribe', { method: 'POST', body: { url: videoUrl, markdown_content: markdown(title).replace(/\*\*Source:\*\* .*/, `**Source:** ${videoUrl}`) } });
+    videoId = video.id;
+    const page = await j.open('/?tab=shorts');
+    const cardButton = page.locator(`.creator-btn[data-creator-id="${videoId}"]`);
+    await page.waitForFunction(value => document.querySelector(`.creator-btn[data-creator-id="${value}"]`)?.textContent === 'Unsubscribe', videoId);
+    j.check('a subscribed TikTok card offers Unsubscribe', await cardButton.isVisible(), await cardButton.textContent());
+    await cardButton.click();
+    await page.waitForFunction(value => document.querySelector(`.creator-btn[data-creator-id="${value}"]`)?.textContent === 'Subscribe', videoId);
+    const afterUnsubscribe = (await json(j, '/api/channels')).some(channel => channel.id === channelId);
+    j.check('Unsubscribe on the card deletes the channel and stays on home', !afterUnsubscribe && new URL(page.url()).pathname === '/', page.url());
+    await cardButton.click();
+    await page.waitForFunction(value => document.querySelector(`.creator-btn[data-creator-id="${value}"]`)?.textContent === 'Unsubscribe', videoId);
+    const afterSubscribe = (await json(j, '/api/channels')).find(channel => channel.id === channelId);
+    j.check('Subscribe on the card adds the creator back', Boolean(afterSubscribe) && afterSubscribe.paused === 0, JSON.stringify(afterSubscribe));
+    await j.shot('creator-card-subscribe');
+    await page.goto(j.url(`/transcript.html?id=${videoId}`), { waitUntil: 'networkidle' });
+    const videoButton = page.locator('#creatorBtn');
+    await page.waitForFunction(() => document.querySelector('#creatorBtn')?.textContent.startsWith('Unsubscribe from'));
+    j.check('the video page shows the subscribed creator state', await videoButton.isVisible(), await videoButton.textContent());
+    await videoButton.click();
+    await page.waitForFunction(() => document.querySelector('#creatorBtn')?.textContent.startsWith('Subscribe to'));
+    const removed = !(await json(j, '/api/channels')).some(channel => channel.id === channelId);
+    j.check('Unsubscribe on the video page deletes the channel', removed, await videoButton.textContent());
+    await videoButton.click();
+    await page.waitForFunction(() => document.querySelector('#creatorBtn')?.textContent.startsWith('Unsubscribe from'));
+    const restored = (await json(j, '/api/channels')).some(channel => channel.id === channelId);
+    j.check('Subscribe on the video page adds the creator back', restored, await videoButton.textContent());
+    await j.shot('creator-video-subscribe');
+  } finally {
+    await removeTranscript(j, videoId).catch(() => {});
+    if (channelId) await j.api(`/api/channels/${encodeURIComponent(channelId)}`, { method: 'DELETE' }).catch(() => {});
+  }
+}
+
 async function reports(j) {
   const title = `Journey report ${STAMP}`;
   const html = `<!doctype html><html><head><title>${title}</title></head><body><h1>${title} body</h1></body></html>`;
@@ -1579,6 +1623,12 @@ async function phoneShare(j) {
     created.push(article.id);
     j.check('article links are queued for the worker', article.platform === 'article', JSON.stringify(article));
     j.check('queued rows are visible to the drain script', (await json(j, '/api/queue?platforms=article')).some(row => row.id === article.id));
+    const shortId = youtubeId('S');
+    const shortUrl = `https://www.youtube.com/shorts/${shortId}`;
+    const short = await json(j, '/api/queue', { method: 'POST', body: { url: shortUrl } });
+    created.push(short.id);
+    const queueRows = await json(j, '/api/queue/all?limit=1000');
+    j.check('Shorts links keep the /shorts/ form in the queue', short.platform === 'youtube' && short.queued === true && queueRows.some(row => row.id === short.id && row.url === shortUrl && row.video_id === shortId), JSON.stringify(short));
   } finally {
     for (const id of created) await j.api(`/api/queue/${id}`, { method: 'DELETE' }).catch(() => {});
   }
@@ -1966,6 +2016,7 @@ async function homePaging(j) {
     j.check('paged list returns the first page and total', first.status === 200 && firstRows.length === Math.min(5, total) && first.json?.total === total, `HTTP ${first.status}, ${firstRows.length} rows, total ${first.json?.total}`);
     const sample = firstRows[0] || {};
     j.check('paged rows carry card columns and no storage path', 'duration_formatted' in sample && 'created_at_formatted' in sample && !('srt_path' in sample), Object.keys(sample).join(', '));
+    j.check('paged list reports the Shorts count and row flag', typeof first.json?.shorts === 'number' && typeof sample.is_short === 'boolean', `${first.json?.shorts} shorts, is_short ${sample.is_short}`);
     const second = await j.api('/api/transcripts?limit=5&offset=5');
     const secondRows = second.json?.data || [];
     const overlap = secondRows.some(row => firstRows.some(firstRow => firstRow.id === row.id));
@@ -2076,10 +2127,12 @@ export const journeys = {
   'home-scroll': homeScroll,
   'home-clusters': homeClusters,
   'home-paging': homePaging,
+  'home-tabs': homeTabs,
   video,
   'add-video': addVideo,
   queue,
   subscriptions,
+  'creator-subscriptions': creatorSubscriptions,
   reports,
   stats,
   settings,
