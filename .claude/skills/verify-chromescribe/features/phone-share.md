@@ -12,7 +12,7 @@ The Android app shares a link with `POST /api/queue`. The API accepts YouTube, T
 
 ## Sub-features
 
-- `share-youtube` accepts a strict YouTube link and returns `{queued, id, platform}`.
+- `share-youtube` accepts a strict YouTube link and returns `{queued, id, platform}`; a `/shorts/` link keeps its `/shorts/` URL in the queue row instead of being rewritten to a watch link.
 - `share-tiktok` accepts full TikTok links plus `/t/<code>`, `vm.tiktok.com/<code>` and `vt.tiktok.com/<code>` short links, storing short codes as `tiktok-short:<code>`.
 - `share-article` accepts any other safe https link with an `article:<hash>` id.
 - `share-duplicate` returns the existing pending row instead of a second one.
@@ -35,6 +35,7 @@ Preconditions:
 - **Duplicate.** Posting the same link again must return the same id with `duplicate: true`, and `GET /api/queue/all?limit=1000` must hold one pending row for it.
 - **TikTok.** A full `tiktok.com/@user/video/<id>` link and a short `tiktok.com/t/<code>` link both queue with `platform: "tiktok"`.
 - **Refuse.** Posting `not a link`, a `localhost` link or a link with credentials must return 400 with `Unsupported URL`.
+- **Shorts.** A `youtube.com/shorts/<id>` link queues with `platform: "youtube"`, and its queue row keeps the `/shorts/` URL and 11-character video id.
 - **Article.** Posting an example.com link must queue with `platform: "article"`, and `GET /api/queue?platforms=article` must show it.
 - **Cleanup.** The journey deletes the rows it created.
 
