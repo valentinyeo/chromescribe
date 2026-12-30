@@ -14,7 +14,7 @@ The Manifest V3 extension puts the current page in the share queue, adds transcr
 - `extension-toolbar` handles a toolbar click in `background.js`: an already transcribed page opens its transcript, and any other page is queued and the queue page opens. A refused link or a network error puts `!` on the icon with the reason in its tooltip.
 - `extension-context-menu` adds `Process with ChromeScribe` to the page and link context menus, with the same outcomes as the toolbar for the clicked page or link.
 - `extension-queue` sends the page through `POST /api/queue` on https://chromescribe.yeoux.net with the dashboard login. Signed out, it opens the queue page so the user can sign in, and queues nothing.
-- `extension-youtube-buttons` adds Transcribe and watch-channel actions to watch, channel and card views; Transcribe queues the video without leaving the page, and Watch channel subscribes through `POST /api/channels` and shows Subscribed or Already subscribed.
+- `extension-youtube-buttons` adds Transcribe to watch pages and video cards, and Watch channel to watch pages, channel pages and video cards; Transcribe queues the video without leaving the page, and Watch channel subscribes through `POST /api/channels` and shows Subscribed or Already subscribed.
 - `extension-tiktok-saves` checks TikTok favourites every 15 minutes, queues new videos through `POST /api/queue` with the dashboard login, and stops on a signed-out response so unqueued videos retry after sign-in.
 - `extension-library-status` marks videos that already have a transcript.
 
@@ -43,5 +43,7 @@ Preconditions:
 ## Gotchas
 
 - The journey does not cover the Cloudflare Access login: the local Worker runs without it, so a real click needs the browser signed in at https://chromescribe.yeoux.net.
+- The journey evaluates `background.js` and checks `tiktok-saves.js`, but never loads `content.js`; the injected Transcribe, Watch channel and card buttons are covered from source only.
+- Product gap: `background.js` merges 24 hardcoded `DEFAULT_WATCHED_CHANNELS` and every row from `GET /api/channels` into the known channel list, so the injected Watch channel button treats those channels as subscribed and skips `POST /api/channels` even when the server has no subscription, and treats a paused channel as subscribed instead of resuming it.
 - `popup.html`, `popup.js`, `sidepanel.html` and `sidepanel.js` are not referenced by `manifest.json`: the toolbar icon runs the service worker directly. They are dead files, not a user path.
 - Loading the extension for real in Chromium needs a persistent context with `--load-extension`. The journey deliberately avoids that flakiness.

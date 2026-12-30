@@ -23,7 +23,7 @@ Rules that do not change:
 - Never deploy. Deploys run from `master` through `.github/workflows/deploy.yml`.
 - Never call the live API with the service key, and never print a key.
 - The local config always drops the `[ai]` block and starts the Worker through `scripts/fake-ai-entry.mjs`. Never put the binding back to drive an AI route: Workers AI runs remote and bills.
-- In the running Worker only `env.AI` and the outside Deepgram speech endpoint are faked. The handler, D1, R2 and every page are the real ones. The `extension` journey stubs `fetch` in its Node VM and the `monitor` force run stubs `curl` for its API calls; both feature files say so.
+- In the running Worker only `env.AI` and the outside Deepgram speech endpoint are faked. The handler, D1, R2 and every page are the real ones. The `extension` journey stubs the dashboard list fetch in its Node VM while its queue posts reach the running Worker, and the `monitor` force run stubs `curl` for its API calls; both feature files say so.
 
 ## Launch
 

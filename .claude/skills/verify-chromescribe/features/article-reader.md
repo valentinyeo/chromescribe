@@ -13,7 +13,7 @@ An article transcript opens on the video page in a reader layout: the player is 
 ## Sub-features
 
 - `article-layout` switches `/transcript.html?id=<id>` to the reader when `video_id` begins `article:`: the player is hidden, the reader fills the column, and the transcript side is hidden.
-- `article-summary` renders the stored TL;DR and Summary in the reader column; the same TL;DR is also written to the hidden `#mobileSummary` container.
+- `article-summary` renders the stored TL;DR and Summary in the reader column; the same stored summary is also written to the hidden `#mobileSummary` container.
 - `article-title` takes the title from the markdown H1 and shows the article host and read time beneath it.
 - `article-original` shows `Read original →` under the title when the markdown carries a `**Source:**` line.
 - `article-missing-summary` shows the Summarize banner in the reader when the stored body has no TL;DR; the hidden `#mobileSummary` container reads `No summary yet.`
@@ -50,3 +50,4 @@ Preconditions:
 - `Read original →` opens the publisher directly from the markdown `**Source:**` line, unlike the card `Open original` redirect route in [Article original link](./article-source.md).
 - The page reads the same stored body for the summary and the reader, so a missing body fails before the reader can render.
 - Delete the scratch transcript at the end so a rerun does not leave rows.
+- Product gap: the article branch of `init()` returns before `loadNav(id)`, so an article transcript never loads its neighbours; the Prev and Next controls stay disabled and `#navCounter` stays empty while video transcripts get both.
