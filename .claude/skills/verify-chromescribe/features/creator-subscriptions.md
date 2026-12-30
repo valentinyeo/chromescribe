@@ -18,7 +18,7 @@ Every YouTube and TikTok card on the home list and the video page shows a `Subsc
 - `creator-card-button` shows `Subscribe` or `Unsubscribe` on every YouTube and TikTok card on `/`, including TikToks under `/?tab=shorts`, and keeps all cards for the same creator in sync.
 - `creator-video-button` shows `Subscribe to <name>` or `Unsubscribe from <name>` under the video title and updates after each action.
 - `creator-lookup` returns each video's creator from `GET /api/creators?ids=<ids>` with `channel_id`, `subscribed` and a stable `key`, skipping articles and X posts.
-- `creator-subscribe` posts to `/api/transcripts/<id>/subscribe`, resumes a paused channel, and adds a new channel through `POST /api/channels` when needed.
+- `creator-subscribe` posts to `/api/transcripts/<id>/subscribe`, resumes a paused channel, and creates the channel when no subscription exists.
 - `creator-unsubscribe` deletes the channel through `DELETE /api/channels/<id>` and keeps the transcripts.
 - `creator-refuse` returns 400 for articles and X posts, 404 for unknown transcript ids, and 502 when the creator lookup fails.
 

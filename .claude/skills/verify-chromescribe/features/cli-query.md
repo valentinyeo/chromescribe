@@ -15,7 +15,7 @@ The `chromescribe` CLI reads the library from a shell: list, search, get, cat, u
 - `` `search <query> [--json]` `` matches titles, channels and video ids through `/api/search`.
 - `` `get <id> [--json]` `` shows one row.
 - `` `cat <id|link>` `` prints the markdown body for an id or a pasted `transcript.html?id=<id>` link, and refuses the Access login page.
-- `` `url <source-url> [--json]` `` finds a row by YouTube or TikTok link.
+- `` `url <source-url> [--json]` `` finds a row by a YouTube `watch?v=`, `youtu.be/` or `shorts/` link, or a full `tiktok.com/@user/video/<id>` link.
 - `` `view <id>` `` prints the dashboard link.
 - `` `help` `` prints every command and its examples.
 
@@ -43,3 +43,4 @@ Preconditions:
 - `list` downloads every transcript and filters with `jq`. On the real seed that is about 4000 rows per call.
 - Access values are required by the real site. Locally the gate is off, so throwaway values still work, but never reuse a real service token here.
 - The CLI defaults to the live site. Always set `CHROMESCRIBE_API` for a local run, and never point it at the live site with real keys during verification.
+- Product gap: `url` only parses YouTube `watch?v=`, `youtu.be/` and `/shorts/` links and full `tiktok.com/@user/video/<id>` links; a YouTube `/live/` link or a TikTok `/t/`, `vm.tiktok.com` or `vt.tiktok.com` short link exits with `could not parse video id from URL`.
