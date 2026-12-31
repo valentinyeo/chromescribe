@@ -612,6 +612,10 @@ async function subscriptions(j) {
     const expectedTopics = new Set(channels.map(channel => channel.topic));
     j.check('subscriptions are grouped by topic', topics.length > 1 && topics.length === expectedTopics.size && topics.every(topic => expectedTopics.has(topic)), topics.join(', '));
     j.check('each topic has a link', await page.locator('#topics a').count() === topics.length);
+    await page.click('#grouping [data-grouping="name"]');
+    const letters = await page.locator('#channelsList section').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
+    j.check('A-Z groups by first letter', letters.length > 0 && letters.every(letter => /^(#|\p{L})$/u.test(letter)), letters.join(' '));
+    await page.click('#grouping [data-grouping="topic"]');
     const row = page.locator('.channel-row').filter({ hasText: `@${handle}` }).first();
     j.check('new subscription appears in the list', await row.count() === 1);
     await page.fill('#filter', handle);

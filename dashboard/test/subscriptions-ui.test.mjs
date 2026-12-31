@@ -9,8 +9,8 @@ const code = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const youtube = { id: 'UCaaaaaaaaaaaaaaaaaaaaaa', name: 'alpha', handle: '@alpha', platform: 'youtube', paused: 0, transcripts: 7, topic: 'Health' };
 const tiktok = { id: 'tiktok:@beta', name: 'Beta', handle: '@beta', platform: 'tiktok', paused: 1, transcripts: 0, topic: 'Other' };
 
-async function setup(initial = [tiktok, youtube]) {
-  const elements = Object.fromEntries(['filter', 'count', 'topics', 'channelsList', 'error', 'message', 'channelInput', 'subscribeForm'].map(id => [id, {
+async function setup(initial = [tiktok, youtube], stored = {}) {
+  const elements = Object.fromEntries(['filter', 'count', 'grouping', 'topics', 'channelsList', 'error', 'message', 'channelInput', 'subscribeForm'].map(id => [id, {
     value: '', textContent: '', innerHTML: '', handlers: {}, addEventListener(type, handler) { this.handlers[type] = handler; },
   }]));
   const button = { disabled: false };
@@ -19,6 +19,7 @@ async function setup(initial = [tiktok, youtube]) {
   let rows = structuredClone(initial);
   const context = vm.createContext({
     document: { getElementById: id => elements[id], querySelector: () => button },
+    localStorage: { getItem: key => stored[key] ?? null, setItem: (key, value) => { stored[key] = value; } },
     confirm: text => { confirms.push(text); return true; },
     fetch: async (url, options) => {
       calls.push({ url, ...options });
@@ -78,6 +79,23 @@ test('groups by topic with the largest first and Other last, sorted by name insi
   assert.ok(rendered.indexOf('>alpha<') < rendered.indexOf('>Alpine<'));
   assert.ok(rendered.indexOf('>Alpine<') < rendered.indexOf('>zulu<'));
   assert.equal(elements.count.textContent, '7 subscriptions');
+});
+
+test('A-Z groups by first letter, folds accents, and is remembered on the next visit', async () => {
+  const rows = [
+    { ...youtube, id: 'z', name: 'zulu' }, youtube, { ...youtube, id: 'a2', name: 'Alpine' },
+    { ...youtube, id: 'number', name: '123 News' }, { ...youtube, id: 'accent', name: 'Éclair' },
+  ];
+  const stored = {};
+  const headings = elements => [...elements.channelsList.innerHTML.matchAll(/<h2>(.*?) <span class="meta">(\d+)/g)].map(match => match.slice(1));
+  const { elements } = await setup(rows, stored);
+  assert.deepEqual(headings(elements), [['Health', '5']]);
+  elements.grouping.handlers.click({ target: { closest: () => ({ dataset: { grouping: 'name' } }) } });
+  const letters = [['#', '1'], ['A', '2'], ['E', '1'], ['Z', '1']];
+  assert.deepEqual(headings(elements), letters);
+  assert.match(elements.grouping.innerHTML, /data-grouping="name" aria-pressed="true"/);
+  assert.match(elements.grouping.innerHTML, /data-grouping="topic" aria-pressed="false"/);
+  assert.deepEqual(headings((await setup(rows, stored)).elements), letters);
 });
 
 test('renders platform links, active/paused statuses and safe names, handles, URLs and IDs', async () => {
