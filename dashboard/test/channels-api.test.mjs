@@ -5,7 +5,7 @@ import worker from '../src/index.ts';
 
 function makeD1({ legacy = false } = {}) {
   const raw = new DatabaseSync(':memory:');
-  raw.exec("CREATE TABLE transcripts (id TEXT PRIMARY KEY, channel TEXT); INSERT INTO transcripts VALUES ('old', 'Old channel')");
+  raw.exec("CREATE TABLE transcripts (id TEXT PRIMARY KEY, channel TEXT, category TEXT); INSERT INTO transcripts(id, channel) VALUES ('old', 'Old channel')");
   if (legacy) raw.exec(`CREATE TABLE channels (
     id TEXT PRIMARY KEY, platform TEXT NOT NULL, handle TEXT NOT NULL, name TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -60,7 +60,7 @@ test('lazy table starts empty, has paused default, never seeds and initializes o
 test('existing production table gains paused without adding or replacing subscriptions', async () => {
   const db = makeD1({ legacy: true });
   const rows = (await (await api(db)).json()).data;
-  assert.deepEqual(rows, [{ id: 'tiktok:@old', handle: '@old', name: 'Old', platform: 'tiktok', paused: 0, transcripts: 0 }]);
+  assert.deepEqual(rows, [{ id: 'tiktok:@old', handle: '@old', name: 'Old', platform: 'tiktok', paused: 0, transcripts: 0, topic: 'Other' }]);
   await api(db);
   assert.equal(db.queries.filter(sql => sql.startsWith('ALTER TABLE')).length, 1);
 });
@@ -89,7 +89,7 @@ test('unsubscribing all channels never reseeds, and transcripts remain untouched
   }
   assert.deepEqual((await (await api(db)).json()).data, []);
   assert.equal((await api(db, 'channels/' + rows[0].id, 'DELETE')).status, 404);
-  assert.deepEqual({ ...db.raw.prepare('SELECT * FROM transcripts').get() }, { id: 'old', channel: 'Old channel' });
+  assert.deepEqual({ ...db.raw.prepare('SELECT * FROM transcripts').get() }, { id: 'old', channel: 'Old channel', category: null });
   for (const id of ['%ZZ', 'junk', 'tiktok%3A%40bad%2Fname']) {
     assert.equal((await api(db, 'channels/' + id, 'DELETE')).status, 400);
   }
@@ -190,7 +190,7 @@ test('PATCH pauses and resumes both platforms and active=1 excludes only paused 
   const resumed = await api(db, 'channels/tiktok%3A%40mine', 'PATCH', { paused: false });
   assert.equal((await resumed.json()).data.paused, 0);
   assert.deepEqual((await getRows('?active=1')).map(row => row.id), ['tiktok:@mine']);
-  assert.deepEqual({ ...db.raw.prepare('SELECT * FROM transcripts').get() }, { id: 'old', channel: 'Old channel' });
+  assert.deepEqual({ ...db.raw.prepare('SELECT * FROM transcripts').get() }, { id: 'old', channel: 'Old channel', category: null });
 });
 
 test('PATCH strictly validates JSON, boolean shape and channel IDs, and reports unknown subscriptions', async () => {
@@ -229,19 +229,20 @@ test('an older channels table without an id column is kept aside, not dropped', 
   assert.equal(db.raw.prepare('SELECT title FROM channels_legacy').get().title, 'Old row');
 });
 
-test('GET channel counts match transcript channel names exactly, including zero and paused rows', async () => {
+test('GET channel counts and topics match transcript channel names exactly, including zero and paused rows', async () => {
   const db = makeD1();
   await api(db);
   db.raw.exec(`INSERT INTO channels(id, platform, handle, name, paused) VALUES
     ('${newId}', 'youtube', '@old', 'Old channel', 1),
     ('UCbbbbbbbbbbbbbbbbbbbbbb', 'youtube', '@none', 'No transcripts', 0),
     ('tiktok:@mine', 'tiktok', '@mine', 'Mine', 0);
-    INSERT INTO transcripts VALUES ('two', 'Old channel'), ('three', 'Mine'),
-      ('four', 'Old channel extra'), ('five', 'old channel')`);
+    INSERT INTO transcripts VALUES ('two', 'Old channel', 'Health Research'), ('three', 'Mine', ''),
+      ('four', 'Old channel extra', 'AI Coding'), ('five', 'old channel', 'AI Coding')`);
   const rows = (await (await api(db)).json()).data;
   assert.equal(rows.find(row => row.id === newId).transcripts, 2);
   assert.equal(rows.find(row => row.handle === '@none').transcripts, 0);
   assert.equal(rows.find(row => row.handle === '@mine').transcripts, 1);
+  assert.deepEqual(rows.map(row => [row.name, row.topic]).sort(), [['Mine', 'Other'], ['No transcripts', 'Other'], ['Old channel', 'Health']]);
   const active = (await (await api(db, 'channels?active=1')).json()).data;
   assert.equal(active.length, 2);
   assert.ok(active.every(row => row.paused === 0 && Number.isInteger(row.transcripts)));
@@ -306,7 +307,7 @@ test('refresh repairs existing YouTube names and http handles without changing I
   const row = db.raw.prepare('SELECT * FROM channels WHERE id = ?').get(newId);
   assert.equal(row.handle, '@jaketrinder');
   assert.equal(row.name, 'Jake Trinder');
-  assert.deepEqual({ ...db.raw.prepare('SELECT * FROM transcripts').get() }, { id: 'old', channel: 'Old channel' });
+  assert.deepEqual({ ...db.raw.prepare('SELECT * FROM transcripts').get() }, { id: 'old', channel: 'Old channel', category: null });
 });
 
 test('refresh never degrades a real name or @handle with placeholder metadata', async t => {
