@@ -88,7 +88,14 @@
     .notice { min-height: 24px; font-size: 14px; margin: 8px 0; color: var(--success); }
     #error { color: var(--error); }
     #count, .meta, .empty { color: var(--text); font-size: 14px; }
-    h2 { font-size: 18px; margin: 24px 0 8px; }
+    h2 { font-size: 18px; margin: 32px 0 8px; }
+    h2 .meta { display: inline; margin-left: 6px; }
+    section { scroll-margin-top: 72px; }
+    #topics { gap: 8px; margin-top: 12px; }
+    #topics .btn, #grouping .btn { height: 32px; font-size: 13px; }
+    .list-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    #grouping { display: flex; gap: 8px; }
+    #grouping .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--foreground); }
     .channel-row {
       display: flex; align-items: center; justify-content: space-between; gap: 16px;
       padding: 16px; background: var(--card); border: 1px solid var(--border);
@@ -108,6 +115,7 @@
     @media (max-width: 600px) {
       main { padding: 32px 16px; }
       .header-inner { padding: 16px; }
+      section { scroll-margin-top: 160px; }
       .channel-row { flex-direction: column; align-items: stretch; }
       #subscribeForm { flex-wrap: wrap; }
     }
@@ -143,8 +151,12 @@
     <p id="message" class="notice" role="status"></p>
     <p id="error" class="notice" role="alert"></p>
     <label for="filter">Filter subscriptions</label>
-    <input id="filter" type="search" placeholder="Search names, handles, or platforms">
-    <p id="count" role="status">Loading subscriptions...</p>
+    <input id="filter" type="search" placeholder="Search names, handles, topics, or platforms">
+    <div class="list-bar">
+      <p id="count" role="status">Loading subscriptions...</p>
+      <div id="grouping" role="group" aria-label="Group subscriptions by"></div>
+    </div>
+    <nav id="topics" aria-label="Jump to a group"></nav>
     <div id="channelsList"></div>
   </main>
   <script>
@@ -166,6 +178,36 @@
       return /^\p{L}$/u.test(first) ? first : '#';
     }
 
+    const GROUPINGS = {
+      topic: {
+        label: 'Topic',
+        key: channel => channel.topic,
+        order: ([a, first], [b, second]) =>
+          (a === 'Other') - (b === 'Other') || second.length - first.length || a.localeCompare(b),
+      },
+      name: { label: 'A–Z', key: channel => channelLetter(channel.name), order: ([a], [b]) => a.localeCompare(b) },
+    };
+    let grouping = localStorage.getItem('cs-subscriptions-grouping') === 'name' ? 'name' : 'topic';
+
+    function groupChannels(rows) {
+      const { key, order } = GROUPINGS[grouping];
+      const groups = new Map();
+      for (const channel of rows) {
+        const name = key(channel);
+        if (!groups.has(name)) groups.set(name, []);
+        groups.get(name).push(channel);
+      }
+      return [...groups].sort(order);
+    }
+
+    function setGrouping(event) {
+      const button = event.target.closest('button[data-grouping]');
+      if (!button) return;
+      grouping = button.dataset.grouping;
+      localStorage.setItem('cs-subscriptions-grouping', grouping);
+      renderChannels();
+    }
+
     function channelUrl(channel) {
       if (channel.platform === 'tiktok') return 'https://www.tiktok.com/' + encodeURIComponent(channel.handle).replace('%40', '@');
       return 'https://www.youtube.com/' + (channel.handle.startsWith('@') ?
@@ -175,18 +217,17 @@
     function renderChannels() {
       const query = document.getElementById('filter').value.trim().toLocaleLowerCase();
       const visible = sortChannels(channels).filter(channel =>
-        [channel.name, channel.handle, channel.platform].some(value => value.toLocaleLowerCase().includes(query)));
+        [channel.name, channel.handle, channel.platform, channel.topic].some(value => value.toLocaleLowerCase().includes(query)));
       document.getElementById('count').textContent = query ?
         `${visible.length} of ${channels.length} subscriptions` : `${channels.length} subscriptions`;
-      const groups = new Map();
-      for (const channel of visible) {
-        const letter = channelLetter(channel.name);
-        if (!groups.has(letter)) groups.set(letter, []);
-        groups.get(letter).push(channel);
-      }
-      document.getElementById('channelsList').innerHTML = [...groups].map(([letter, rows]) => `
-        <section aria-label="${escapeHtml(letter)}">
-          <h2>${escapeHtml(letter)} <span class="meta">${rows.length}</span></h2>
+      const groups = groupChannels(visible);
+      document.getElementById('grouping').innerHTML = Object.entries(GROUPINGS).map(([id, { label }]) =>
+        `<button type="button" class="btn" data-grouping="${id}" aria-pressed="${id === grouping}">${label}</button>`).join('');
+      document.getElementById('topics').innerHTML = groups.map(([name, rows], index) =>
+        `<a class="btn" href="#group-${index}">${escapeHtml(name)} <span class="meta">${rows.length}</span></a>`).join('');
+      document.getElementById('channelsList').innerHTML = groups.map(([name, rows], index) => `
+        <section id="group-${index}" aria-label="${escapeHtml(name)}">
+          <h2>${escapeHtml(name)} <span class="meta">${rows.length}</span></h2>
           ${rows.map(channel => `
             <div class="channel-row">
               <div class="channel-info">
@@ -265,6 +306,7 @@
     }
 
     document.getElementById('filter').addEventListener('input', renderChannels);
+    document.getElementById('grouping').addEventListener('click', setGrouping);
     document.getElementById('subscribeForm').addEventListener('submit', subscribeChannel);
     document.getElementById('channelsList').addEventListener('click', changeChannel);
     loadChannels().catch(err => {

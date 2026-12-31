@@ -6,6 +6,7 @@ paths:
   - dashboard/src/index.ts
   - dashboard/src/channels-lib.mjs
   - dashboard/src/creators.mjs
+  - dashboard/src/topics.mjs
   - dashboard/public/index.html
   - dashboard/public/transcript.html
 ---
@@ -16,7 +17,7 @@ The subscriptions page lists monitored channels, filters them, subscribes a new 
 
 ## Sub-features
 
-- `subscriptions-list` lists channels grouped by first letter with transcript counts.
+- `subscriptions-list` lists channels grouped by topic, largest group first and `Other` last, with transcript counts and a link to each group. A channel's topic comes from the categories of most of its transcripts. The `Topic` / `A–Z` switch groups by first letter instead, and the browser remembers the choice.
 - `subscriptions-filter` narrows the list and reports `N of M subscriptions`.
 - `subscriptions-add` subscribes a URL, `@handle` or UC id through the form.
 - `subscriptions-pause` and `subscriptions-resume` toggle monitoring through `PATCH /api/channels/<id>`.
@@ -40,6 +41,7 @@ Preconditions:
 
 - **Subscribe.** Run `cs-verify journey subscriptions`. The journey posts a TikTok profile URL to `POST /api/channels`, which needs no network, and requires the row id `tiktok:@<handle>`.
 - **List matches the API.** The journey opens `/subscriptions.html` and compares `#count` with `GET /api/channels`, then finds the new `@handle` row.
+- **Topics.** The journey requires every `<h2>` on the page to match a `topic` from `GET /api/channels`, more than one group, and one `#topics` link per group. It then presses `A–Z`, requires single-letter groups, and switches back.
 - **Filter.** Filling `#filter` with the handle makes `#count` start with `1 of`.
 - **Pause and resume.** Clicking the row's `Pause` button makes the row read `Paused` and `GET /api/channels` report `paused: 1`. Clicking `Resume` reverses both.
 - **Remove.** Accepting the confirm dialog and clicking `Remove` takes the row out of the list, and the channel disappears from `GET /api/channels`.

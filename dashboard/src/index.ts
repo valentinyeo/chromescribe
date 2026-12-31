@@ -4,6 +4,7 @@ import { addEstimatedTimestamps } from './timestamps.mjs';
 import { enqueueSharedUrl, hashUrl, listPendingQueue, listAllQueue, updateQueue, deleteQueue } from './queue-lib.mjs';
 import { handleAndroidUpdates } from './android-updates.mjs';
 import { parseChannelInput } from './channels-lib.mjs';
+import { channelTopics } from './topics.mjs';
 import { listCreators, parseCreatorIds, subscribeToCreator, CREATOR_IDS_MAX } from './creators.mjs';
 import { accessGate } from './access-gate.mjs';
 
@@ -768,8 +769,11 @@ const handleApi = async (request: Request, env: Env): Promise<Response> => {
       if (request.method === 'GET') {
         const { results } = await env.DB.prepare(`SELECT channels.id, handle, name, platform, paused, COALESCE(counts.transcripts, 0) AS transcripts
           FROM channels LEFT JOIN (SELECT channel, COUNT(*) AS transcripts FROM transcripts GROUP BY channel) counts
-          ON counts.channel = channels.name${url.searchParams.get('active') === '1' ? ' WHERE paused = 0' : ''} ORDER BY created_at, name`).all();
-        return jsonResponse(results);
+          ON counts.channel = channels.name${url.searchParams.get('active') === '1' ? ' WHERE paused = 0' : ''} ORDER BY created_at, name`).all<{ name: string }>();
+        const { results: categories } = await env.DB.prepare(`SELECT channel, category, COUNT(*) AS n FROM transcripts
+          WHERE category != '' AND channel IN (SELECT name FROM channels) GROUP BY channel, category`).all();
+        const topicOf = channelTopics(categories);
+        return jsonResponse(results.map(row => ({ ...row, topic: topicOf(row.name) })));
       }
 
       let body: any;

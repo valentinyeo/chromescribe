@@ -78,7 +78,7 @@ All `/api/*` calls go through Cloudflare Zero Trust and need the
 
 ### Channel subscriptions
 
-- `GET /api/channels` includes integer `paused` and a `transcripts` count matched on `transcripts.channel = channels.name`; `?active=1` returns only active subscriptions.
+- `GET /api/channels` includes integer `paused` and a `transcripts` count matched on `transcripts.channel = channels.name`, and a `topic` taken from the categories of most of its transcripts (`dashboard/src/topics.mjs`, `Other` when it has none); `?active=1` returns only active subscriptions.
 - `POST /api/channels {input}` accepts YouTube channel URLs, @handles, UC IDs, and TikTok profile URLs or `tiktok:@handle`.
 - `PATCH /api/channels/:id {paused: true|false}`; pausing skips monitoring without removing the subscription or its transcripts.
 - `POST /api/channels/:id/refresh` re-resolves YouTube names and handles without degrading real metadata; TikTok is unchanged.
