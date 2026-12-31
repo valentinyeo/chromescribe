@@ -593,6 +593,9 @@ function spokenSummary(markdown: string): string {
     .trim();
 }
 
+const SPEECH_CHUNK_CHARS = 600;
+const SPEECH_PARALLEL = 6;
+
 function speechChunks(text: string): string[] {
   const chunks = [];
   let chunk = '';
@@ -600,13 +603,13 @@ function speechChunks(text: string): string[] {
   for (const sentence of sentences) {
     let part = sentence.trim();
     if (!part) continue;
-    if (chunk && chunk.length + part.length + 1 >= 1800) {
+    if (chunk && chunk.length + part.length + 1 >= SPEECH_CHUNK_CHARS) {
       chunks.push(chunk);
       chunk = '';
     }
-    while (part.length >= 1800) {
-      let end = part.lastIndexOf(' ', 1799);
-      if (end <= 0) end = 1799;
+    while (part.length >= SPEECH_CHUNK_CHARS) {
+      let end = part.lastIndexOf(' ', SPEECH_CHUNK_CHARS - 1);
+      if (end <= 0) end = SPEECH_CHUNK_CHARS - 1;
       chunks.push(part.slice(0, end));
       part = part.slice(end).trim();
     }
@@ -614,6 +617,31 @@ function speechChunks(text: string): string[] {
   }
   if (chunk) chunks.push(chunk);
   return chunks;
+}
+
+async function speak(env: Env, text: string): Promise<Uint8Array[]> {
+  const chunks = speechChunks(text);
+  const parts: Uint8Array[] = new Array(chunks.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < chunks.length) {
+      const index = next++;
+      const response = await fetch('https://api.deepgram.com/v1/speak?model=aura-2-thalia-en&encoding=mp3', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Token ${env.DEEPGRAM_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ text: chunks[index] }),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (!bytes.length) throw new Error('Empty audio response');
+      parts[index] = bytes;
+    }
+  };
+  await Promise.all(Array.from({ length: SPEECH_PARALLEL }, worker));
+  return parts;
 }
 
 const handleApi = async (request: Request, env: Env): Promise<Response> => {
@@ -975,22 +1003,9 @@ const handleApi = async (request: Request, env: Env): Promise<Response> => {
       if (cached) {
         audio = new Uint8Array(await cached.arrayBuffer());
       } else {
-        const parts: Uint8Array[] = [];
+        let parts: Uint8Array[];
         try {
-          for (const chunk of speechChunks(text)) {
-            const response = await fetch('https://api.deepgram.com/v1/speak?model=aura-2-thalia-en&encoding=mp3', {
-              method: 'POST',
-              headers: {
-                'Authorization': `Token ${env.DEEPGRAM_API_KEY}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({ text: chunk }),
-            });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const bytes = new Uint8Array(await response.arrayBuffer());
-            if (!bytes.length) throw new Error('Empty audio response');
-            parts.push(bytes);
-          }
+          parts = await speak(env, text);
         } catch (error: any) {
           return handleError(new Error(`Deepgram speech generation failed: ${error.message}`), 502);
         }
