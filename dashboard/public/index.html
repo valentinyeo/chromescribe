@@ -343,25 +343,8 @@
       text-decoration: underline;
     }
 
-    .creator-btn {
-      display: inline-flex;
-      align-items: center;
-      padding: 3px 10px;
-      border: 1px solid var(--accent-soft-border);
-      border-radius: 999px;
-      background: transparent;
-      color: var(--accent-soft-fg);
-      font: inherit;
-      font-size: 11px;
-      font-weight: 500;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-
-    .creator-btn:hover { background: var(--accent-soft-bg); }
     .creator-btn:disabled { opacity: 0.5; cursor: wait; }
-    .creator-btn.is-subscribed { border-color: var(--border); color: var(--muted); }
-    .creator-btn.is-loading { visibility: hidden; }
+    .creator-btn.is-loading { display: none; }
     
     .card-meta {
       display: flex;
@@ -1388,7 +1371,6 @@
       .card-channel { display: none; }
       .card-meta { display: block; }
       .card-meta > :not(.card-tags) { display: none; }
-      .card-meta > .creator-btn { display: inline-flex; margin-top: 6px; padding: 5px 12px; }
 
       .card-tags {
         margin-bottom: 0;
@@ -2004,7 +1986,6 @@
               <div class="card-meta">
                 ${renderCardTags(t)}
                 <span class="card-channel-link" data-channel="${escapeHtml(t.channel || '')}" title="Show only this channel">${escapeHtml(t.channel || '')}</span>
-                ${creatorButton(t)}
                 <span class="card-age">${relativeAge(t.created_at)}</span>
               </div>
               <p class="card-summary" data-summary-id="${t.id}"></p>
@@ -2014,6 +1995,7 @@
             <summary aria-label="Actions for ${escapeHtml(t.title)}">⋮</summary>
             <div class="overflow-panel">
               <a href="${sourceUrl(t)}" target="_blank" rel="noopener">Open original</a>
+              ${creatorButton(t)}
               <button type="button" class="js-delete" data-id="${t.id}" data-title="${escapeHtml(t.title)}">Delete</button>
             </div>
           </details>
@@ -2030,7 +2012,7 @@
       const subscribed = !!creator?.subscribed;
       const name = creator?.name || t.channel || 'this creator';
       const hint = subscribed ? `Stop transcribing new videos from ${name}` : `Transcribe new videos from ${name} automatically`;
-      return `<button type="button" class="creator-btn${subscribed ? ' is-subscribed' : ''}${creator ? '' : ' is-loading'}" data-creator-id="${t.id}" title="${escapeHtml(hint)}" aria-label="${escapeHtml(hint)}">${subscribed ? 'Unsubscribe' : 'Subscribe'}</button>`;
+      return `<button type="button" class="creator-btn${creator ? '' : ' is-loading'}" data-creator-id="${t.id}" title="${escapeHtml(hint)}" aria-label="${escapeHtml(hint)}">${subscribed ? 'Unsubscribe' : 'Subscribe'}</button>`;
     }
 
     function paintCreators(ids) {
@@ -2058,6 +2040,7 @@
       const id = Number(button.dataset.creatorId);
       const creator = creators.get(id);
       if (!creator || button.disabled) return;
+      const menu = button.closest('details');
       button.disabled = true;
       try {
         const res = creator.subscribed
@@ -2075,6 +2058,7 @@
           changed.add(otherId);
         });
         paintCreators(changed);
+        menu.open = false;
         showToast(next.subscribed ? `Subscribed to ${data.name}` : `Unsubscribed from ${creator.name}`);
       } catch (err) {
         button.disabled = false;
